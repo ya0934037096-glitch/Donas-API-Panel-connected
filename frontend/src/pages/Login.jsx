@@ -47,7 +47,7 @@ export default function Login() {
               Inteligência<br />é a melhor<br /><span className="text-[#A855F7]">arma.</span>
             </h1>
             <p className="mt-6 text-[#94A3B8] text-base max-w-md">
-              Centro de comando para suas integrações PDAX e Bling, domínios e configurações — com a precisão de um engenheiro ninja.
+              Centro de comando para todo o seu universo digital: sistemas, integrações, serviços, domínios e muito mais — com a precisão de um engenheiro ninja.
             </p>
           </div>
         </div>
