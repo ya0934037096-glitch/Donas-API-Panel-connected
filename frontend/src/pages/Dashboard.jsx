@@ -39,7 +39,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <section data-testid="dashboard-hero" className="relative overflow-hidden rounded-2xl border border-[#262B3D] min-h-[240px] noise rise">
-        <img src={IMAGES.eyes} alt="Donatello" className="absolute inset-0 h-full w-full object-cover object-center" />
+        <img src={IMAGES.portrait} alt="Donatello" className="absolute right-0 top-0 h-full w-2/3 object-cover object-[50%_18%]" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#08090D] via-[#08090D]/85 to-[#08090D]/10" />
         <div className="relative p-8 lg:p-10 max-w-xl">
           <p className="font-mono text-[11px] tracking-[0.3em] text-[#A855F7]">CENTRO DE COMANDO</p>
@@ -56,7 +56,7 @@ export default function Dashboard() {
       </section>
 
       <section className="grid lg:grid-cols-2 gap-6">
-        <IntegrationCard name="PDAX" tagline="Exchange · ordens e tokens" color="#8B5CF6" image={IMAGES.staff} series={wave(1.3)} actionLabel="Testar ping" delay={320}
+        <IntegrationCard name="PDAX" tagline="Exchange · ordens e tokens" color="#8B5CF6" image={IMAGES.eye} series={wave(1.3)} actionLabel="Testar ping" delay={320}
           stats={[{ label: "Endpoints", value: "12" }, { label: "Ordens/h", value: "1.284" }, { label: "Token", value: "29 dias" }]} />
         <IntegrationCard name="BLING" tagline="ERP · estoque e pedidos" color="#EC4899" image={IMAGES.city} series={wave(2.1)} actionLabel="Sincronizar" delay={400}
           stats={[{ label: "Produtos", value: "3.902" }, { label: "Pedidos/dia", value: "486" }, { label: "Webhooks", value: "Ativos" }]} />

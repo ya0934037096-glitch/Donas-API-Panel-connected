@@ -55,14 +55,9 @@ export default function Login() {
 
       <div className="relative flex items-center justify-center p-6 sm:p-12 grid-bg">
         <form onSubmit={submit} className="w-full max-w-sm rise" style={{ animationDelay: "200ms" }} data-testid="login-form">
-          <div className="flex items-center gap-3 mb-12">
-            <div className="h-11 w-11 rounded-xl overflow-hidden ring-1 ring-[#A855F7]/50">
-              <img src={IMAGES.eyes} alt="" className="h-full w-full object-cover object-[40%_50%] scale-150" />
-            </div>
-            <div>
-              <p className="font-display text-xl font-bold tracking-tight text-white">DONAS</p>
-              <p className="font-mono text-[10px] tracking-[0.25em] text-[#A855F7]">API PANEL CONNECTED</p>
-            </div>
+          <div className="mb-12">
+            <img src={IMAGES.logo} alt="Donnas" data-testid="login-logo" className="h-24 w-auto object-contain -ml-3" />
+            <p className="font-mono text-[10px] tracking-[0.25em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
           </div>
 
           <h2 className="font-display text-3xl font-semibold text-white">Entrar</h2>

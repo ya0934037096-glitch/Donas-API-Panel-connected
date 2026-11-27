@@ -13,14 +13,9 @@ const Sidebar = () => {
   const { user, logout } = useAuth();
   return (
     <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-[#1D212E] bg-[#0B0C11] h-screen sticky top-0">
-      <div className="px-6 pt-7 pb-8 flex items-center gap-3">
-        <div className="h-10 w-10 rounded-xl overflow-hidden ring-1 ring-[#A855F7]/50">
-          <img src={IMAGES.eyes} alt="" className="h-full w-full object-cover object-[40%_50%] scale-150" />
-        </div>
-        <div>
-          <p className="font-display text-lg font-bold leading-none text-white">DONAS</p>
-          <p className="font-mono text-[9px] tracking-[0.22em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
-        </div>
+      <div className="px-5 pt-6 pb-7">
+        <img src={IMAGES.logo} alt="Donnas" data-testid="sidebar-logo" className="h-20 w-auto object-contain -ml-3 -my-2" />
+        <p className="font-mono text-[9px] tracking-[0.22em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
       </div>
       <nav className="px-3 space-y-1 flex-1">
         {NAV.map(({ to, label, icon: Icon, id }) => (

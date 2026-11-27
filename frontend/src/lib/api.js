@@ -9,9 +9,11 @@ api.interceptors.request.use((config) => {
 });
 
 export const IMAGES = {
-  eyes: "https://customer-assets-jt897jd0.emergentagent.net/job_cdb8438a-0a12-47aa-8e64-50035545a5b5/artifacts/363b6207a88f0219_ninja-turtles-donatello-0227-dragonlord.webp",
-  staff: "https://customer-assets-jt897jd0.emergentagent.net/job_cdb8438a-0a12-47aa-8e64-50035545a5b5/artifacts/8700df6e21d68f76_5e6c1f72950b710e432e9341378fd26e.jpeg",
-  city: "https://customer-assets-jt897jd0.emergentagent.net/job_cdb8438a-0a12-47aa-8e64-50035545a5b5/artifacts/1197270d07f13f19_maxresdefault.jpg",
+  eye: "https://customer-assets-jt897jd0.emergentagent.net/job_donas-dashboard--1ttuhhas/artifacts/23d362360173120b_images%20%281%29.jpg",
+  staff: "https://customer-assets-jt897jd0.emergentagent.net/job_donas-dashboard--1ttuhhas/artifacts/b3a5d9cc1f6c0219_5e6c1f72950b710e432e9341378fd26e.jpeg",
+  city: "https://customer-assets-jt897jd0.emergentagent.net/job_donas-dashboard--1ttuhhas/artifacts/047b699f4de71855_maxresdefault.jpg",
+  logo: "https://customer-assets-jt897jd0.emergentagent.net/job_donas-dashboard--1ttuhhas/artifacts/bd89ddfa123dfb18_donnas_-_logo-removebg-preview.png",
+  portrait: "https://customer-assets-jt897jd0.emergentagent.net/job_donas-dashboard--1ttuhhas/artifacts/257a1bbbd106b9c7_donatelo.jpg",
 };
 
 export function formatApiErrorDetail(detail) {
