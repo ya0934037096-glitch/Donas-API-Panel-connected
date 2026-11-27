@@ -1,0 +1,137 @@
+{
+  "project_name": "Donas API Panel Connected",
+  "archetype": "Donatello Cyber-Tech Luxury & Tactical Precision",
+  "language": "pt-BR",
+  "theme": "Dark Theme default with deep obsidian slate, purple electric neon accents (Donatello mask signature), muted emerald circuitry, and crisp white data clarity",
+  "brand_story": "Donas API Panel connected pays homage to Donatello — the brilliant ninja engineer and technologist turtle. It marries high-end Japanese cyberpunk terminal aesthetics, sleek dark luxury surfaces, neon purple accents, tactile cards, and elite API mission control for Bling and PDAX integrations.",
+  "colors": {
+    "background": "#08090D",
+    "surface": "#0F1117",
+    "surface_secondary": "#161922",
+    "surface_elevated": "#1D212E",
+    "border": "#262B3D",
+    "border_subtle": "rgba(147, 51, 234, 0.25)",
+    "primary_purple": "#9333EA",
+    "primary_purple_glow": "#A855F7",
+    "primary_purple_hover": "#7E22CE",
+    "donatello_green": "#10B981",
+    "donatello_green_glow": "rgba(16, 185, 129, 0.25)",
+    "accent_cyan": "#06B6D4",
+    "accent_pdax": "#8B5CF6",
+    "accent_bling": "#EC4899",
+    "text_primary": "#F8FAFC",
+    "text_secondary": "#94A3B8",
+    "text_muted": "#64748B",
+    "warning": "#F59E0B",
+    "error": "#EF4444",
+    "success": "#10B981"
+  },
+  "typography": {
+    "heading_font": "Space Grotesk, Syne, Outfit, system-ui, sans-serif",
+    "body_font": "Plus Jakarta Sans, Inter, system-ui, sans-serif",
+    "mono_font": "JetBrains Mono, Fira Code, monospace",
+    "scale": {
+      "h1": "text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight",
+      "h2": "text-2xl sm:text-3xl font-semibold tracking-tight",
+      "h3": "text-xl sm:text-2xl font-semibold",
+      "h4": "text-lg sm:text-xl font-medium",
+      "body": "text-sm sm:text-base font-normal",
+      "caption": "text-xs font-mono uppercase tracking-widest text-muted-foreground"
+    }
+  },
+  "image_urls": {
+    "donatello_eyes_mask": {
+      "url": "https://customer-assets-jt897jd0.emergentagent.net/job_cdb8438a-0a12-47aa-8e64-50035545a5b5/artifacts/363b6207a88f0219_ninja-turtles-donatello-0227-dragonlord.webp",
+      "category": "Hero Banner & Login Art",
+      "description": "Donatello intense close-up with iconic purple mask and dark cinematic lighting. Use for the Login screen visual backdrop, Top Navigation avatar/badge, and Dashboard status header ribbon."
+    },
+    "donatello_bo_staff": {
+      "url": "https://customer-assets-jt897jd0.emergentagent.net/job_cdb8438a-0a12-47aa-8e64-50035545a5b5/artifacts/8700df6e21d68f76_5e6c1f72950b710e432e9341378fd26e.jpeg",
+      "category": "Mission Control & Tactical Overview",
+      "description": "Donatello full-body tech ninja stance with bo staff in atmospheric purple and blue fog. Ideal for Integration status showcase, PDAX/BLING master intelligence card, and Empty states."
+    },
+    "donatello_goggles_city": {
+      "url": "https://customer-assets-jt897jd0.emergentagent.net/job_cdb8438a-0a12-47aa-8e64-50035545a5b5/artifacts/1197270d07f13f19_maxresdefault.jpg",
+      "category": "Network & Domains Panoramic Visual",
+      "description": "Donatello with high-tech hacker goggles overlooking the city skyline at dusk. Use in the Domínios banner and API Traffic Network header."
+    }
+  },
+  "components": {
+    "sidebar": {
+      "name": "SidebarNav.js",
+      "features": [
+        "Brand header 'DONAS' with purple ninja mask emblem and 'API Panel connected' pill badge",
+        "Navigation items: Dashboard (Painel), Domínios (Domains CRUD), Integrações (PDAX & Bling), Logs de API, Configurações (Settings)",
+        "User profile card at bottom with online status indicator, role (Master / Técnico), and quick logout button",
+        "System telemetry widget (API Ping: 18ms, Status: Operacional, Versão: v2.4-turtle-core)"
+      ]
+    },
+    "header": {
+      "name": "TopNavbar.js",
+      "features": [
+        "Breadcrumbs in Portuguese",
+        "Live status beacon ('Sistemas Conectados' with pulse green/purple dot)",
+        "Quick Action button ('+ Novo Domínio')",
+        "Notifications menu with mock webhook pings",
+        "Current connected operator chip"
+      ]
+    },
+    "dashboard": {
+      "name": "DashboardView.js",
+      "features": [
+        "Hero welcome banner with Donatello image overlay, greeting the user with Portuguese motivational hacker tech copy ('Centro de Comando Donas - Conexões Ativas e Estáveis')",
+        "Quick Stat KPI metrics: Total Requests (2.4M), Latência Média (42ms), Domínios Ativos (14/15), Taxa de Sucesso (99.94%)",
+        "Featured Integration Cards: PDAX Card (purple neon theme, endpoints status, token sync, orders throughput, test ping action) & BLING Card (fuchsia/rose neon theme, ERP inventory sync, webhook status, token expiration, sync trigger action)",
+        "Traffic / API Calls Realtime Chart using Recharts with purple and emerald gradient glows",
+        "Recent API Activity stream with filters (PDAX, BLING, Domínios)"
+      ]
+    },
+    "domains": {
+      "name": "DomainsView.js",
+      "features": [
+        "CRUD Table for Registered Domains with search, SSL status filter, and environment tags (Produção, Homologação)",
+        "Modal/Dialog to Add New Domain ('+ Adicionar Domínio') with DNS verification simulation, SSL auto-renew toggle, and PDAX/BLING route mapping",
+        "Edit and Delete actions with custom styled confirmation dialogs",
+        "Instant toggle for Domain active/inactive status with optimistic UI and toast feedback"
+      ]
+    },
+    "settings": {
+      "name": "SettingsView.js",
+      "features": [
+        "Tabbed navigation: 'Perfil & Acesso', 'Chaves & Webhooks', 'Preferências do Painel'",
+        "User credentials management (showing pre-configured credentials master: donas@gmail.com, web, marcola)",
+        "Security password change form with validation",
+        "Webhook endpoint configurations for PDAX and BLING",
+        "Theme & Interface preferences (sound effects toggle, compact density toggle, notification alerts)"
+      ]
+    },
+    "auth": {
+      "name": "LoginView.js",
+      "features": [
+        "Split layout: Left cinematic side with Donatello mask art, cyber grid lines, tech accolades; Right side with sleek high-contrast dark card",
+        "Supports login with email or username: master 'donas@gmail.com', secondary 'web', 'marcola' with any password or default 'donas123'",
+        "One-click quick demo login buttons for seamless review ('Entrar como Donas Master', 'Entrar como Web', 'Entrar como Marcola')",
+        "Remember-me checkbox and interactive feedback with sonner toast"
+      ]
+    }
+  },
+  "instructions_to_main_agent": [
+    "Build the complete application in JavaScript React (.js / .jsx), DO NOT use TypeScript (.tsx).",
+    "All copy and UI text must be in Portuguese (pt-BR) as requested: 'Painel', 'Domínios', 'Configurações', 'Integrações', 'Entrar', 'Salvar Alterações', 'Novo Domínio', etc.",
+    "Implement full mock authentication handling the exact requested logins: 'donas@gmail.com' (Master), 'web', and 'marcola'. Store active user in state / localStorage so refreshing stays logged in.",
+    "Provide interactive CRUD for Domains: creating a domain, editing its URL/SSL/routing, and deleting it, with instant Brazilian Portuguese Sonner toasts.",
+    "Ensure both PDAX and BLING cards look extraordinarily sophisticated with unique tech stats, live ping simulator buttons, status badges ('Conectado', 'Sincronizando'), and telemetry graphs.",
+    "Use all 3 uploaded Donatello images prominently as configured in image_urls: hero banner, login cover, and network section.",
+    "Ensure ALL interactive elements (buttons, inputs, filters, action menus, modals) have explicit data-testid attributes (e.g. data-testid='login-submit-button', data-testid='nav-domains', data-testid='create-domain-btn', data-testid='pdax-ping-btn', data-testid='bling-sync-btn').",
+    "Never use fully transparent backgrounds on dropdowns, modals, or headers. Always pair with solid/semi-solid backdrop-blur backgrounds."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "anti_ai_rules": [
+      "Avoid default light grey borders; use tinted violet/slate strokes with subtle neon edge glows.",
+      "Never use default generic AI emojis (🤖🧠🎯); use sharp Lucide React icons instead.",
+      "Add micro-interactions and Framer Motion transitions for card entrances and modal popups.",
+      "Keep text contrast high: crisp white headings on deep dark obsidian backgrounds, never low-contrast grey on grey."
+    ],
+    "testing_standards": "Every button, table row, input, and badge must carry role-based kebab-case data-testid attributes."
+  }
+}

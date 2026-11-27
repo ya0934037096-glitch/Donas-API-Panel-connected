@@ -1,0 +1,80 @@
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { LayoutDashboard, Globe, Settings, LogOut, Activity } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { IMAGES } from "@/lib/api";
+
+const NAV = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, id: "nav-dashboard" },
+  { to: "/dominios", label: "Domínios", icon: Globe, id: "nav-domains" },
+  { to: "/configuracoes", label: "Configurações", icon: Settings, id: "nav-settings" },
+];
+
+const Sidebar = () => {
+  const { user, logout } = useAuth();
+  return (
+    <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-[#1D212E] bg-[#0B0C11] h-screen sticky top-0">
+      <div className="px-6 pt-7 pb-8 flex items-center gap-3">
+        <div className="h-10 w-10 rounded-xl overflow-hidden ring-1 ring-[#A855F7]/50">
+          <img src={IMAGES.eyes} alt="" className="h-full w-full object-cover object-[40%_50%] scale-150" />
+        </div>
+        <div>
+          <p className="font-display text-lg font-bold leading-none text-white">DONAS</p>
+          <p className="font-mono text-[9px] tracking-[0.22em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
+        </div>
+      </div>
+      <nav className="px-3 space-y-1 flex-1">
+        {NAV.map(({ to, label, icon: Icon, id }) => (
+          <NavLink key={to} to={to} end data-testid={id}
+            className={({ isActive }) => `relative flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-colors ${isActive ? "bg-[#9333EA]/12 text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
+            {({ isActive }) => (<>
+              {isActive && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r mask-stripe" />}
+              <Icon className={`h-4 w-4 ${isActive ? "text-[#A855F7]" : ""}`} />{label}
+            </>)}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="m-3 p-4 rounded-xl border border-[#1D212E] bg-[#0F1117]">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-full bg-[#9333EA]/20 grid place-items-center font-display font-bold text-[#C4B5FD]">{user?.name?.[0]}</div>
+          <div className="min-w-0 flex-1">
+            <p data-testid="sidebar-user-name" className="text-sm text-white truncate">{user?.name}</p>
+            <p className="font-mono text-[10px] tracking-widest text-[#10B981] uppercase">{user?.role}</p>
+          </div>
+          <button onClick={logout} data-testid="logout-button" title="Sair" className="p-2 rounded-lg text-[#64748B] hover:text-[#EF4444] hover:bg-[#161922] transition-colors">
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+const MobileNav = () => (
+  <nav className="md:hidden flex gap-1 p-2 border-b border-[#1D212E] bg-[#0B0C11] overflow-x-auto">
+    {NAV.map(({ to, label, id }) => (
+      <NavLink key={to} to={to} end data-testid={`m-${id}`} className={({ isActive }) => `px-3 py-2 rounded-lg text-sm whitespace-nowrap ${isActive ? "bg-[#9333EA]/20 text-white" : "text-[#94A3B8]"}`}>{label}</NavLink>
+    ))}
+  </nav>
+);
+
+export const Layout = () => {
+  const { pathname } = useLocation();
+  const title = NAV.find((n) => n.to === pathname)?.label || "Dashboard";
+  return (
+    <div className="flex min-h-screen bg-[#08090D] text-[#F8FAFC]">
+      <Sidebar />
+      <div className="flex-1 min-w-0">
+        <MobileNav />
+        <header className="sticky top-0 z-20 flex items-center justify-between px-6 lg:px-10 h-16 border-b border-[#1D212E] bg-[#08090D]/80 backdrop-blur-xl">
+          <p className="font-mono text-[11px] tracking-[0.25em] text-[#64748B]">DONAS / <span className="text-[#F8FAFC]" data-testid="breadcrumb-current">{title.toUpperCase()}</span></p>
+          <div data-testid="system-status" className="flex items-center gap-2 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1.5">
+            <span className="live-dot h-2 w-2 rounded-full bg-[#10B981]" />
+            <span className="text-xs text-[#6EE7B7]">Sistemas conectados</span>
+            <Activity className="h-3.5 w-3.5 text-[#10B981]" />
+          </div>
+        </header>
+        <main className="px-6 lg:px-10 py-8 max-w-[1400px]"><Outlet /></main>
+      </div>
+    </div>
+  );
+};
