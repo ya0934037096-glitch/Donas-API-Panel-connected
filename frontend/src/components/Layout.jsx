@@ -49,13 +49,17 @@ const Sidebar = () => {
   );
 };
 
-const MobileNav = () => (
-  <nav className="md:hidden flex gap-1 p-2 border-b border-[#1D212E] bg-[#0B0C11] overflow-x-auto">
-    {NAV.map(({ to, label, id }) => (
-      <NavLink key={to} to={to} end data-testid={`m-${id}`} className={({ isActive }) => `px-3 py-2 rounded-lg text-sm whitespace-nowrap ${isActive ? "bg-[#9333EA]/20 text-white" : "text-[#94A3B8]"}`}>{label}</NavLink>
-    ))}
-  </nav>
-);
+const MobileNav = () => {
+  const { logout } = useAuth();
+  return (
+    <nav className="md:hidden flex gap-1 p-2 border-b border-[#1D212E] bg-[#0B0C11] overflow-x-auto">
+      {NAV.map(({ to, label, id }) => (
+        <NavLink key={to} to={to} end data-testid={`m-${id}`} className={({ isActive }) => `px-3 py-2 rounded-lg text-sm whitespace-nowrap ${isActive ? "bg-[#9333EA]/20 text-white" : "text-[#94A3B8]"}`}>{label}</NavLink>
+      ))}
+      <button onClick={logout} data-testid="m-logout-button" className="ml-auto px-3 py-2 text-[#94A3B8] hover:text-[#EF4444]"><LogOut className="h-4 w-4" /></button>
+    </nav>
+  );
+};
 
 export const Layout = () => {
   const { pathname } = useLocation();

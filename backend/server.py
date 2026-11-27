@@ -12,7 +12,8 @@ from bson import ObjectId
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, Depends, HTTPException, Header
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field
+import re
+from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 from pymongo import ASCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
@@ -82,6 +83,14 @@ class DomainIn(BaseModel):
     ssl: bool = True
     active: bool = True
     notes: str = ""
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_name(cls, v):
+        v = str(v).strip().lower()
+        if not re.fullmatch(r"(?=.{3,253}$)([a-z0-9-]+\.)+[a-z]{2,}", v):
+            raise ValueError("Domínio inválido (ex: api.seudominio.com.br)")
+        return v
 
 
 class Domain(BaseDocument, DomainIn):

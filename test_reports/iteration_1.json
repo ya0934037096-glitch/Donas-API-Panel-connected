@@ -1,0 +1,39 @@
+{
+  "summary": "Full backend (27 pytest cases) and UI (Playwright on desktop 1920 and mobile 390) testing of Donas API Panel. All requested flows work: login (master email, master email in uppercase, username donas, web, marcola, wrong password shows login-error), dashboard with PDAX/BLING cards and simulated action toasts, domain create/duplicate-409 toast/edit/search/delete with cancel+confirm, settings save by master, read-only settings for operador plus PUT 403, change password with wrong-current/short validation and restore, logout, protected route redirects, and Bearer required on every endpoint. 1 backend bug: a whitespace-only domain name returns 500. 1 UI gap: no logout on mobile.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PUT /api/domains", "issue": "A name such as '     ' (or '  ab  ') passes the DomainIn min_length=3 check, then .strip() makes it shorter. Domain(**...) re-validates, raises a pydantic ValidationError, and the API returns 500 Internal Server Error instead of 422. Nothing gets inserted. Fix: strip before validating (a field_validator on DomainIn.name) and also check the domain format, e.g. with a hostname regex."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Layout (mobile <768px)", "issue": "The sidebar with logout-button is hidden on mobile (hidden md:flex) and the mobile nav has only 3 links, so users on phones cannot log out.", "selector": "[data-testid='logout-button']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard", "issues": ["The greeting is hardcoded to 'Boa noite' whatever the time of day. Use Bom dia/Boa tarde/Boa noite based on the time.", "The activity feed uses static mock times (21:42 etc.). This is expected because it is MOCKED."]},
+      {"screen": "Header (all pages)", "issues": ["Sonner toasts sit on top of the 'Sistemas conectados' system-status pill in the top-right. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_donas_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Validate and strip the domain name before the length check in DomainIn (field_validator) so whitespace or too-short names return 422 instead of 500. Consider checking the hostname format.",
+    "Add a logout button to the mobile nav/header in Layout.jsx.",
+    "Optional: make the dashboard greeting depend on the time of day."
+  ],
+  "critical_code_review_comments": [
+    "server.py: DomainIn.name is validated before strip(), and Domain re-validation raises an unhandled ValidationError (500).",
+    "Settings.jsx: PanelSettings/Users call api.get without catch. If the request fails, the panel renders nothing (returns null forever) and shows no error state.",
+    "Login has no rate limiting or lockout. Changing the password does not invalidate existing JWTs (7-day expiry).",
+    "Domains search does not trim the query. Minor.",
+    "Any authenticated operador can create/edit/delete domains. Only settings are restricted to master. Confirm this matches the intent."
+  ],
+  "updated_files": ["/app/backend/tests/test_donas_api.py"],
+  "success_rate": {"backend": "96% (26/27)", "frontend": "95% (all requested flows pass; mobile logout missing)"},
+  "test_credentials": "Taken from /app/memory/test_credentials.md and correct. All 3 passwords were changed during the test and then restored; each verified with a login returning 200.",
+  "seed_data_creation": "None. Test domains (test-*, test-ui*) were deleted by id. Settings were restored to their original values. The domains collection holds only the 4 seed domains.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_donas_api.py (pytest.ini uses xdist). test_whitespace_name_rejected is expected to fail until the 500 is fixed. Mobile nav testids: m-nav-domains etc."
+}

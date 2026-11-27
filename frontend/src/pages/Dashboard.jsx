@@ -7,6 +7,11 @@ import { IntegrationCard } from "@/components/IntegrationCard";
 
 const wave = (seed) => Array.from({ length: 24 }, (_, i) => ({ v: 40 + Math.round(Math.sin(i / 2 + seed) * 18 + Math.cos(i * seed) * 10 + i) }));
 
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+};
+
 const ACTIVITY = [
   { t: "21:42", src: "BLING", msg: "Estoque sincronizado · 128 produtos", c: "#EC4899" },
   { t: "21:38", src: "PDAX", msg: "Token renovado com sucesso", c: "#8B5CF6" },
@@ -38,7 +43,7 @@ export default function Dashboard() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#08090D] via-[#08090D]/85 to-[#08090D]/10" />
         <div className="relative p-8 lg:p-10 max-w-xl">
           <p className="font-mono text-[11px] tracking-[0.3em] text-[#A855F7]">CENTRO DE COMANDO</p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold text-white mt-3 leading-tight" data-testid="dashboard-greeting">Boa noite, {user?.name?.split(" ")[0]}.</h1>
+          <h1 className="font-display text-4xl sm:text-5xl font-bold text-white mt-3 leading-tight" data-testid="dashboard-greeting">{greeting()}, {user?.name?.split(" ")[0]}.</h1>
           <p className="text-[#94A3B8] mt-3">Conexões ativas e estáveis. Tudo pronto no laboratório.</p>
         </div>
       </section>
