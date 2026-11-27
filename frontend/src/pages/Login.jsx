@@ -41,13 +41,13 @@ export default function Login() {
             <div className="h-2 w-10 mask-stripe rounded-full" />
             <span className="font-mono text-[11px] tracking-[0.35em] text-[#C4B5FD]">LAB // DONAS</span>
           </div>
-          <div className="max-w-lg rise" style={{ animationDelay: "120ms" }}>
+          <div className="max-w-3xl rise" style={{ animationDelay: "120ms" }}>
             <p className="font-mono text-xs tracking-[0.3em] text-[#10B981] mb-5">SISTEMAS CONECTADOS</p>
             <h1 className="font-display text-5xl xl:text-6xl font-bold leading-[1.02] text-white">
               Inteligência<br />é a melhor<br /><span className="text-[#A855F7]">arma.</span>
             </h1>
-            <p className="mt-6 text-[#94A3B8] text-base max-w-md">
-              Centro de comando para todo o seu universo digital: sistemas, integrações, serviços, domínios e muito mais — com a precisão de um engenheiro ninja.
+            <p className="mt-6 text-[#94A3B8] text-sm 2xl:text-base">
+              Centro de comando para todo o seu universo digital:<br className="hidden lg:block" /> sistemas, integrações, serviços, domínios e muito mais — com a precisão de um engenheiro ninja.
             </p>
           </div>
         </div>
