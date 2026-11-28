@@ -45,4 +45,14 @@
 
 .live-dot { animation: pulse-dot 2s infinite; }
 
+@keyframes feedExpand {
+  from { opacity: 0; max-height: 0; }
+  to { opacity: 1; max-height: 800px; }
+}
+
+.visitor-feed-scroll::-webkit-scrollbar { width: 4px; }
+.visitor-feed-scroll::-webkit-scrollbar-track { background: transparent; }
+.visitor-feed-scroll::-webkit-scrollbar-thumb { background: #262B3D; border-radius: 4px; }
+.visitor-feed-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+
 ::selection { background: #9333EA; color: #fff; }

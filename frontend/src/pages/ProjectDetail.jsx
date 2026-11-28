@@ -15,6 +15,7 @@ import { CredentialDialog } from "@/components/CredentialDialog";
 import { WalletDialog } from "@/components/WalletDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { VisitorsModal, ClicksModal, DataModal, BlockModal } from "@/components/TrackingModals";
+import { VisitorFeed } from "@/components/VisitorFeed";
 
 /* ---------------- Domains tab ---------------- */
 const ProjectDomains = ({ project, projects, onChange }) => {
@@ -296,6 +297,11 @@ export default function ProjectDetail() {
           onVisitors={(f) => { setVisitorFilter(f); setModal("visitors"); }}
           onClear={setToClear}
         />
+      </div>
+
+      {/* Feed profissional de visitantes */}
+      <div className="rise">
+        <VisitorFeed project={p} refreshKey={liveKey} />
       </div>
 
       <Dialog open={!!panel} onOpenChange={(o) => !o && setPanel(null)}>

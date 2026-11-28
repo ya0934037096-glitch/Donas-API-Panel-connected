@@ -1,50 +1,90 @@
-# Donas API Panel connected — PRD
+# Donas API Panel Connected — PRD
 
-## Original problem
-Painel administrativo "Donas API Panel connected" (pt-BR), inspirado no Donatello: área de Dashboard, ala de Domínios, ala de Configurações, dois cards de projeto. Visual sofisticado, usando as imagens enviadas.
+## Visão Geral
+Painel administrativo português inspirado no Donatello para gerenciamento de projetos, domínios, visitantes e integrações via API. O painel recebe dados em tempo real de sites públicos conectados.
 
-## User choices
-- Cards Projeto 1/Projeto 2: só visual (MOCKED)
-- Login email/usuário + senha: master donas@gmail.com; operadores web, marcola
-- Domínios: cadastrar, editar, remover
-- Usar as imagens do Donatello
+## Arquitetura
+- **Frontend**: React + Tailwind CSS + Shadcn UI
+- **Backend**: FastAPI (Python) + Motor (MongoDB async)
+- **Banco**: MongoDB
+- **Auth**: JWT custom (bcrypt + PyJWT)
 
-## Architecture
-FastAPI + MongoDB (users, domains, settings), JWT bearer (bcrypt), seed via .env. React + Tailwind + shadcn, dark purple/green theme (Syne / Plus Jakarta / JetBrains Mono).
+## Funcionalidades Implementadas
 
-## Implemented (2026-11-27)
-- Login (email or username), 7-day session, logout (desktop + mobile)
-- Dashboard: hero, KPIs, Projeto 1 & Projeto 2 cards (simulated), activity feed (mock)
-- Domains CRUD with search, validation, duplicate check, delete confirm
-- Settings: panel/webhooks (master only), change password, users list
+### Core
+- Login com JWT (master + operadores)
+- Dashboard com atividades recentes
+- CRUD de projetos (nome, cor, descrição, membros)
+- CRUD de domínios vinculados a projetos
+- CRUD de credenciais (criptografadas, com histórico de visualização)
+- CRUD de carteiras (wallets multi-rede)
+- Configurações do painel (nome, timezone, webhooks)
 
-## Iteration 2 (2026-11-28) — Hub de projetos
-- Panel is now generic: `projects` collection (name, slug, tagline, description, color, image, status, member_ids, credentials[])
-- Projeto 1 & Projeto 2 seeded as projects; legacy domain `integration` migrated to `project_ids`
-- Project page template (/projetos/:slug): hero, KPIs, tabs Visão geral (EXAMPLE metrics) / Domínios / Credenciais (masked, reveal logged, master edits) / Histórico
-- Master creates/edits/removes projects and picks operators with access; operators only see their projects
-- Real activity log (`activity` collection) on dashboard and per project
-- Sidebar "Meus projetos", /projetos hub with search, domains page with project filter
-- Webhooks moved from Settings into each project's Credenciais
+### Tracking em Tempo Real (API Pública)
+- POST /api/track/{slug}/session — registro/heartbeat de visitantes
+- POST /api/track/{slug}/click — clicks
+- POST /api/track/{slug}/data — dados de formulários
+- POST /api/track/{slug}/mark — tags e etapas
+- GET /api/track/{slug}/status — verificação de bloqueio
+- GET /api/track/{slug}/script.js — script auto-injetável
+- Bloqueio de IPs com expulsão em tempo real
 
-## Backlog
-- P1: real API connections for Projeto 1 and Projeto 2 (keys already stored per project in Credenciais)
-- P1: per-role permissions for domains; login rate limiting
-- P2: real activity log, DNS/SSL verification, user management UI
+### Feed de Visitantes (28/11/2026)
+- **Componente VisitorFeed**: feed profissional em tempo real na página do projeto
+- Cada linha mostra: ID curto, Status (Online/Ausente/Offline), Dispositivo, Sistema Operacional, IP, Bandeira + Localização detalhada, Hora, Tags, Etapa (badge colorido)
+- Linhas expansíveis com detalhes completos: dispositivo, OS, navegador, IP, primeira visita, último sinal, referrer, idioma, resolução, user agent
+- Contadores por visitante: visitas, clicks, dados, páginas
+- Histórico de eventos recentes por visitante
+- Ações: Bloquear IP, Copiar IP, Copiar Session ID
+- Busca por IP, ID, local, tag, nome ou etapa
+- Filtros por status (Todos/Online/Ausente/Offline)
+- Polling a cada 3 segundos
+- Scrollbar customizada e animação de expansão
 
-## Iteration 4 (2026-11-28) — Modelo de cabeçalho do projeto
-- ProjectHeader.jsx reutilizável (igual à imagem enviada): barra com logo, relógio ao vivo, data, tema, Som ON/OFF, Administração, Domínios, BLOCK/IPS, Sair; 4 cards (VISITANTES online/ausente/offline, CLICKS, DADOS+WALLETS, ÚLTIMOS ACESSOS com bandeira/dispositivo/navegador)
-- VISITANTES/CLICKS/DADOS/ACESSOS = dados de EXEMPLO (helper headerMetrics em lib/projects.js) até ligar rastreamento real
-- WALLETS = carteiras reais por projeto (model Wallet; endpoints GET/POST/PUT/DELETE /api/projects/{slug}/wallets, master-only para escrita); nova aba Carteiras + WalletDialog
-- Hero antigo + KPIs substituídos pelo novo cabeçalho; mesmo modelo serve para qualquer projeto
-- BLOCK/IPS ainda é placeholder (toast "em breve")
-- Renamed projects: PDAX -> Projeto 1 (slug projeto-1), BLING -> Projeto 2 (slug projeto-2); migration on startup updates existing DB (names, slugs, descriptions, sample credential URLs, sample domains, activity)
+## Estrutura de Arquivos
 
-## Iteration 5 (2026-11-28) — Cabeçalho do projeto funcional (rastreamento real)
-- Abas da página do projeto removidas; Carteiras e Domínios abrem em modal pelo cabeçalho
-- backend/tracking.py: API pública /api/track/{slug}/session|click|data|status|script.js (sem login), coleções visitor_sessions, track_events, blocked_ips
-- Online/Ausente/Offline reais: Ausente após 5s sem atividade (script), Offline sem sinal por 15s ou "leave"
-- Modais: Visitantes (filtros + bloquear IP), Clicks (Ver detalhes), Dados recebidos, BLOCK/IPS (IP ou faixa CIDR, motivo, desbloquear)
-- IP bloqueado: recusado (403 kick), sessões marcadas e script troca a página por "Acesso bloqueado"
-- Lixeiras de Clicks/Dados (só master), tema claro/escuro (theme-light.css, salvo no aparelho), Som ON/OFF com bipes em novo visitante/clique/dado
-- Começa vazio; geolocalização só se enviada no payload ou header cf-ipcountry
+### Backend
+- `/app/backend/server.py` — API principal, auth, projetos, domínios, credenciais, wallets
+- `/app/backend/tracking.py` — API de tracking público + painel autenticado
+
+### Frontend
+- `/app/frontend/src/pages/ProjectDetail.jsx` — página de detalhe do projeto
+- `/app/frontend/src/components/VisitorFeed.jsx` — feed profissional de visitantes
+- `/app/frontend/src/components/ProjectHeader.jsx` — header com cards de resumo
+- `/app/frontend/src/components/TrackingModals.jsx` — modais de visitantes, clicks, dados, bloqueio
+- `/app/frontend/src/lib/prefs.js` — helpers (tema, som, bandeiras, estados)
+- `/app/frontend/src/lib/api.js` — axios instance
+
+## API Endpoints Principais
+
+### Auth
+- POST /api/auth/login
+- GET /api/auth/me
+- POST /api/auth/change-password
+
+### Projetos
+- GET/POST /api/projects
+- GET/PUT/DELETE /api/projects/{slug}
+- GET /api/projects/{slug}/live — resumo em tempo real
+- GET /api/projects/{slug}/feed — feed completo de visitantes
+- GET /api/projects/{slug}/visitors — lista de visitantes
+- GET /api/projects/{slug}/visitors/{session_id} — detalhe + eventos
+- GET /api/projects/{slug}/clicks — histórico de clicks
+- GET /api/projects/{slug}/data — dados recebidos
+
+### Tracking Público (sem auth)
+- POST /api/track/{slug}/session
+- POST /api/track/{slug}/click
+- POST /api/track/{slug}/data
+- POST /api/track/{slug}/mark
+- GET /api/track/{slug}/status
+- GET /api/track/{slug}/script.js
+
+## Backlog / Próximas Tarefas
+- P1: Geolocalização automática por IP (fallback quando o site não envia localização)
+- P1: Notificações push quando novo visitante chega (via som ou browser notification)
+- P2: Gráficos de visitantes ao longo do tempo (histórico)
+- P2: Exportação de dados de visitantes (CSV/JSON)
+- P2: Webhook customizável por projeto (notificar sistema externo)
+- P3: Dashboard com métricas agregadas entre projetos
+- P3: Logs de auditoria detalhados
