@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Pencil, Trash2, Plus, Eye, EyeOff, Copy, ShieldAlert, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtTime } from "@/lib/projects";
 import { ProjectDialog } from "@/components/ProjectDialog";
 import { ProjectHeader } from "@/components/ProjectHeader";
@@ -212,11 +212,9 @@ export default function ProjectDetail() {
   const isMaster = user?.role === "master";
   const { projects, reload } = useProjects();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("aba") || "carteiras";
+  const [panel, setPanel] = useState(null);
   const [project, setProject] = useState(null);
   const [notFound, setNotFound] = useState(false);
-  const [activity, setActivity] = useState([]);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -224,14 +222,11 @@ export default function ProjectDetail() {
     try {
       const { data } = await api.get(`/projects/${slug}`);
       setProject(data); setNotFound(false);
-      const act = await api.get("/activity", { params: { project: slug, limit: 50 } });
-      setActivity(act.data);
     } catch { setNotFound(true); }
   }, [slug]);
   useEffect(() => { setProject(null); load(); }, [load]);
 
   const refresh = () => { load(); reload(); };
-  const goto = (aba) => setParams(aba === "carteiras" ? {} : { aba }, { replace: true });
 
   const saveProject = async (payload) => {
     try {
@@ -275,31 +270,23 @@ export default function ProjectDetail() {
           project={p}
           walletsCount={p.wallets_count}
           onAdmin={() => (isMaster ? setEditOpen(true) : toast.info("Apenas o master pode administrar o projeto"))}
-          onDomains={() => goto("dominios")}
+          onDomains={() => setPanel("dominios")}
           onBlock={() => toast.info("BLOCK/IPS: recurso de bloqueio chega em breve")}
           onExit={logout}
-          onWallets={() => goto("carteiras")}
+          onWallets={() => setPanel("carteiras")}
           onClicks={() => toast.info("Detalhes de acessos chegam em breve")}
         />
       </div>
 
-      <Tabs value={tab} onValueChange={goto} className="rise" style={{ animationDelay: "140ms" }}>
-        <TabsList className="bg-[#0F1117] border border-[#262B3D] mb-4 flex-wrap h-auto">
-          <TabsTrigger value="carteiras" data-testid="project-tab-wallets">Carteiras</TabsTrigger>
-          <TabsTrigger value="dominios" data-testid="project-tab-domains">Domínios</TabsTrigger>
-          <TabsTrigger value="credenciais" data-testid="project-tab-credentials">Credenciais</TabsTrigger>
-          <TabsTrigger value="historico" data-testid="project-tab-history">Histórico</TabsTrigger>
-        </TabsList>
-        <TabsContent value="carteiras"><Wallets project={p} isMaster={isMaster} onChange={refresh} /></TabsContent>
-        <TabsContent value="dominios"><ProjectDomains project={p} projects={projects} onChange={refresh} /></TabsContent>
-        <TabsContent value="credenciais"><Credentials project={p} isMaster={isMaster} onChange={refresh} /></TabsContent>
-        <TabsContent value="historico">
-          <div className="panel p-6" data-testid="project-history">
-            <p className="font-mono text-[10px] tracking-[0.25em] text-[#64748B]">HISTÓRICO DO PROJETO</p>
-            <ActivityList items={activity} showProject={false} testId="project-history-list" />
-          </div>
-        </TabsContent>
-      </Tabs>
+      <Dialog open={!!panel} onOpenChange={(o) => !o && setPanel(null)}>
+        <DialogContent className="max-w-5xl bg-[#0B0D14] border-[#262B3D] text-white max-h-[85vh] overflow-y-auto" data-testid={`project-${panel || "none"}-modal`}>
+          <DialogHeader>
+            <DialogTitle className="font-display">{panel === "dominios" ? "Domínios" : "Carteiras"} · {p.name}</DialogTitle>
+          </DialogHeader>
+          {panel === "carteiras" && <Wallets project={p} isMaster={isMaster} onChange={refresh} />}
+          {panel === "dominios" && <ProjectDomains project={p} projects={projects} onChange={refresh} />}
+        </DialogContent>
+      </Dialog>
 
       <ProjectDialog open={editOpen} onOpenChange={setEditOpen} initial={p} onSave={saveProject} />
       <ConfirmDialog open={confirmDelete} onCancel={() => setConfirmDelete(false)} onConfirm={deleteProject} title={`Remover o projeto ${p.name}?`} confirmLabel="Remover projeto">
