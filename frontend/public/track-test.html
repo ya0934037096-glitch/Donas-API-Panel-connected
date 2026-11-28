@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Site teste rastreamento</title></head>
+<body style="font-family:sans-serif;padding:40px">
+<h1>Site de teste (Projeto 1)</h1>
+<button id="buy" data-track="Botao Comprar">Comprar</button>
+<form id="f" onsubmit="event.preventDefault()"><input name="email" value="cliente@teste.com"><input name="senha" type="password" value="x"><button type="submit">Enviar</button></form>
+<script>
+var s=document.createElement('script');s.src=location.origin+'/api/track/projeto-1/script.js';document.body.appendChild(s);
+</script>
+</body></html>

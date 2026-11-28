@@ -36,6 +36,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "domains": [IndexModel([("name", ASCENDING)], name="name", unique=True), IndexModel([("project_ids", ASCENDING)], name="project_ids")],
     "projects": [IndexModel([("slug", ASCENDING)], name="slug", unique=True)],
     "activity": [IndexModel([("at", ASCENDING)], name="at"), IndexModel([("project_ids", ASCENDING)], name="project_ids")],
+    "visitor_sessions": [IndexModel([("project_id", ASCENDING), ("session_id", ASCENDING)], name="project_session", unique=True)],
+    "track_events": [IndexModel([("project_id", ASCENDING), ("type", ASCENDING), ("at", ASCENDING)], name="project_type_at")],
+    "blocked_ips": [IndexModel([("project_id", ASCENDING), ("ip", ASCENDING)], name="project_ip", unique=True)],
 }
 
 
@@ -592,6 +595,8 @@ async def put_settings(body: SettingsIn, _: User = Depends(require_master)):
     return body
 
 
+from tracking import router as tracking_router  # noqa: E402  (needs the names defined above)
+api.include_router(tracking_router)
 app.include_router(api)
 app.add_middleware(
     CORSMiddleware,

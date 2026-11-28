@@ -14,7 +14,7 @@ import { DomainTable } from "@/components/DomainTable";
 import { CredentialDialog } from "@/components/CredentialDialog";
 import { WalletDialog } from "@/components/WalletDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { ActivityList } from "@/components/ActivityList";
+import { VisitorsModal, ClicksModal, DataModal, BlockModal } from "@/components/TrackingModals";
 
 /* ---------------- Domains tab ---------------- */
 const ProjectDomains = ({ project, projects, onChange }) => {
@@ -213,6 +213,10 @@ export default function ProjectDetail() {
   const { projects, reload } = useProjects();
   const navigate = useNavigate();
   const [panel, setPanel] = useState(null);
+  const [modal, setModal] = useState(null); // visitors | clicks | data | block
+  const [visitorFilter, setVisitorFilter] = useState("all");
+  const [toClear, setToClear] = useState(null);
+  const [liveKey, setLiveKey] = useState(0);
   const [project, setProject] = useState(null);
   const [notFound, setNotFound] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -227,6 +231,18 @@ export default function ProjectDetail() {
   useEffect(() => { setProject(null); load(); }, [load]);
 
   const refresh = () => { load(); reload(); };
+
+  const bumpLive = () => setLiveKey((k) => k + 1);
+  const clearTracking = async () => {
+    const kind = toClear;
+    setToClear(null);
+    try {
+      const { data } = await api.delete(`/projects/${slug}/tracking/${kind}`);
+      toast.success(`${data.deleted} ${kind === "clicks" ? "click(s)" : "dado(s)"} removido(s)`);
+      bumpLive();
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  const modalProps = (key) => ({ open: modal === key, onOpenChange: (o) => !o && setModal(null), project: project, onChange: bumpLive });
 
   const saveProject = async (payload) => {
     try {
@@ -268,13 +284,17 @@ export default function ProjectDetail() {
       <div className="rise">
         <ProjectHeader
           project={p}
-          walletsCount={p.wallets_count}
+          isMaster={isMaster}
+          refreshKey={liveKey}
           onAdmin={() => (isMaster ? setEditOpen(true) : toast.info("Apenas o master pode administrar o projeto"))}
           onDomains={() => setPanel("dominios")}
-          onBlock={() => toast.info("BLOCK/IPS: recurso de bloqueio chega em breve")}
+          onBlock={() => setModal("block")}
           onExit={logout}
           onWallets={() => setPanel("carteiras")}
-          onClicks={() => toast.info("Detalhes de acessos chegam em breve")}
+          onClicks={() => setModal("clicks")}
+          onData={() => setModal("data")}
+          onVisitors={(f) => { setVisitorFilter(f); setModal("visitors"); }}
+          onClear={setToClear}
         />
       </div>
 
@@ -288,6 +308,14 @@ export default function ProjectDetail() {
         </DialogContent>
       </Dialog>
 
+      <VisitorsModal {...modalProps("visitors")} initialFilter={visitorFilter} />
+      <ClicksModal {...modalProps("clicks")} />
+      <DataModal {...modalProps("data")} />
+      <BlockModal {...modalProps("block")} />
+      <ConfirmDialog open={!!toClear} onCancel={() => setToClear(null)} onConfirm={clearTracking}
+        title={toClear === "clicks" ? "Limpar todos os clicks?" : "Limpar todos os dados recebidos?"} confirmLabel="Limpar">
+        Isso apaga {toClear === "clicks" ? "o histórico de clicks" : "os dados recebidos"} deste projeto. Não dá para desfazer.
+      </ConfirmDialog>
       <ProjectDialog open={editOpen} onOpenChange={setEditOpen} initial={p} onSave={saveProject} />
       <ConfirmDialog open={confirmDelete} onCancel={() => setConfirmDelete(false)} onConfirm={deleteProject} title={`Remover o projeto ${p.name}?`} confirmLabel="Remover projeto">
         O painel, as credenciais e os vínculos com domínios deste projeto serão apagados. Os domínios continuam cadastrados.
