@@ -49,7 +49,7 @@ export const ProjectDialog = ({ open, onOpenChange, initial, onSave }) => {
         <form onSubmit={submit} className="space-y-5">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Nome">
-              <Input data-testid="project-name-input" value={form.name} onChange={(e) => set("name")(e.target.value)} placeholder="Ex: PDAX" required minLength={2} maxLength={40} className="bg-[#08090D]" />
+              <Input data-testid="project-name-input" value={form.name} onChange={(e) => set("name")(e.target.value)} placeholder="Ex: Projeto 3" required minLength={2} maxLength={40} className="bg-[#08090D]" />
             </Field>
             <Field label="Status">
               <Select value={form.status} onValueChange={set("status")}>

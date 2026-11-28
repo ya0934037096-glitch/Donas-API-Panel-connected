@@ -556,13 +556,44 @@ async def seed():
         await db.users.insert_one(doc)
     operators = [str(d["_id"]) for d in await db.users.find({"role": "operador"}).to_list(100)]
     settings = await db.settings.find_one({"key": "panel"}) or {}
+    # rename legacy projects (PDAX -> Projeto 1, BLING -> Projeto 2)
+    renames = {
+        "pdax": ("Projeto 1", "Integração do Projeto 1: ordens, tokens e rotas da API.",
+                 {"https://api.pdax.donas.com.br": "https://api.projeto1.donas.com.br",
+                  "https://hooks.donas.com.br/pdax": "https://hooks.donas.com.br/projeto1"}),
+        "bling": ("Projeto 2", "Integração do Projeto 2: estoque, produtos e pedidos.",
+                  {"https://hooks.donas.com.br/bling": "https://hooks.donas.com.br/projeto2"}),
+    }
+    for old_slug, (new_name, new_desc, url_map) in renames.items():
+        old = await db.projects.find_one({"slug": old_slug})
+        if not old or await db.projects.find_one({"slug": slugify(new_name)}):
+            continue
+        old_name = old.get("name")
+        creds = old.get("credentials", [])
+        for c in creds:
+            if c.get("value") in url_map:
+                c["value"] = url_map[c["value"]]
+        await db.projects.update_one({"_id": old["_id"]}, {"$set": {
+            "name": new_name, "slug": slugify(new_name), "description": new_desc,
+            "credentials": creds, "updated_at": now_iso()}})
+        await db.activity.update_many({"project_names": old_name}, {"$set": {"project_names.$": new_name}})
+        async for a in db.activity.find({"message": {"$regex": old_name}}):
+            await db.activity.update_one({"_id": a["_id"]}, {"$set": {"message": a["message"].replace(old_name, new_name).replace("Projeto Projeto", "Projeto")}})
+    sample_domains = {
+        "pdax.donas.com.br": ("projeto1.donas.com.br", "Rotas do Projeto 1"),
+        "bling.donas.com.br": ("projeto2.donas.com.br", "Webhooks do Projeto 2"),
+    }
+    for old_dn, (new_dn, note) in sample_domains.items():
+        if not await db.domains.find_one({"name": new_dn}):
+            await db.domains.update_one({"name": old_dn}, {"$set": {"name": new_dn, "notes": note}})
+
     defaults = [
-        ("PDAX", "Exchange · ordens e tokens", "#8B5CF6", "eye",
-         "Integração com a exchange PDAX: ordens, tokens e rotas da API.",
-         [("URL base da API", "URL", "https://api.pdax.donas.com.br"), ("Webhook", "Webhook", settings.get("pdax_webhook") or "https://hooks.donas.com.br/pdax")]),
-        ("BLING", "ERP · estoque e pedidos", "#EC4899", "city",
-         "Integração com o ERP Bling: estoque, produtos e pedidos.",
-         [("Webhook", "Webhook", settings.get("bling_webhook") or "https://hooks.donas.com.br/bling")]),
+        ("Projeto 1", "Exchange · ordens e tokens", "#8B5CF6", "eye",
+         "Integração do Projeto 1: ordens, tokens e rotas da API.",
+         [("URL base da API", "URL", "https://api.projeto1.donas.com.br"), ("Webhook", "Webhook", settings.get("pdax_webhook") or "https://hooks.donas.com.br/projeto1")]),
+        ("Projeto 2", "ERP · estoque e pedidos", "#EC4899", "city",
+         "Integração do Projeto 2: estoque, produtos e pedidos.",
+         [("Webhook", "Webhook", settings.get("bling_webhook") or "https://hooks.donas.com.br/projeto2")]),
     ]
     ids = {}
     for name, tagline, color, image, desc, creds in defaults:
@@ -574,19 +605,20 @@ async def seed():
             res = await db.projects.insert_one(p.to_mongo())
             ids[name] = str(res.inserted_id)
             await db.activity.insert_one(Activity(project_ids=[ids[name]], project_names=[name], user_name="Sistema",
-                                                  kind="project", message=f"Projeto {name} adicionado ao painel", at=now_iso()).to_mongo())
+                                                  kind="project", message=f"{name} adicionado ao painel", at=now_iso()).to_mongo())
         else:
             ids[name] = str(doc["_id"])
     # migrate legacy "integration" field on domains
-    legacy = {"PDAX": [ids["PDAX"]], "BLING": [ids["BLING"]], "Ambos": [ids["PDAX"], ids["BLING"]]}
+    p1, p2 = ids["Projeto 1"], ids["Projeto 2"]
+    legacy = {"PDAX": [p1], "BLING": [p2], "Ambos": [p1, p2]}
     async for d in db.domains.find({"integration": {"$exists": True}}):
         await db.domains.update_one({"_id": d["_id"]}, {"$set": {"project_ids": legacy.get(d["integration"], [])}, "$unset": {"integration": ""}})
     if await db.domains.count_documents({}) == 0:
         samples = [
-            ("api.donas.com.br", "Produção", ["PDAX", "BLING"], True, True, "Gateway principal"),
-            ("pdax.donas.com.br", "Produção", ["PDAX"], True, True, "Rotas PDAX"),
-            ("bling.donas.com.br", "Produção", ["BLING"], True, True, "Webhooks do Bling"),
-            ("hml.donas.com.br", "Homologação", ["PDAX", "BLING"], False, False, "Ambiente de testes"),
+            ("api.donas.com.br", "Produção", ["Projeto 1", "Projeto 2"], True, True, "Gateway principal"),
+            ("projeto1.donas.com.br", "Produção", ["Projeto 1"], True, True, "Rotas do Projeto 1"),
+            ("projeto2.donas.com.br", "Produção", ["Projeto 2"], True, True, "Webhooks do Projeto 2"),
+            ("hml.donas.com.br", "Homologação", ["Projeto 1", "Projeto 2"], False, False, "Ambiente de testes"),
         ]
         for n, env, projs, ssl, active, notes in samples:
             d = Domain(name=n, environment=env, project_ids=[ids[x] for x in projs], ssl=ssl, active=active, notes=notes,

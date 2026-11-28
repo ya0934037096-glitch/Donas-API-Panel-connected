@@ -77,15 +77,15 @@ class TestAuth:
 
     def test_requires_token(self):
         for p in ["/api/auth/me", "/api/domains", "/api/settings", "/api/users", "/api/projects", "/api/activity",
-                  "/api/projects/pdax", "/api/projects/pdax/credentials"]:
+                  "/api/projects/projeto-1", "/api/projects/projeto-1/credentials"]:
             assert requests.get(f"{BASE_URL}{p}").status_code == 401, p
 
 
 # Projects listing / seed
 class TestProjectsList:
     def test_seeded(self, projects):
-        assert "pdax" in projects and "bling" in projects
-        for s in ("pdax", "bling"):
+        assert "projeto-1" in projects and "projeto-2" in projects
+        for s in ("projeto-1", "projeto-2"):
             p = projects[s]
             for k in ("credentials_count", "domains_count", "domains_active", "member_ids", "color", "status"):
                 assert k in p
@@ -93,8 +93,8 @@ class TestProjectsList:
             assert p["domains_active"] <= p["domains_count"]
 
     def test_get_by_slug(self, master):
-        r = requests.get(f"{BASE_URL}/api/projects/pdax", headers=master)
-        assert r.status_code == 200 and r.json()["name"] == "PDAX"
+        r = requests.get(f"{BASE_URL}/api/projects/projeto-1", headers=master)
+        assert r.status_code == 200 and r.json()["name"] == "Projeto 1"
         assert requests.get(f"{BASE_URL}/api/projects/nao-existe", headers=master).status_code == 404
 
 
@@ -122,8 +122,8 @@ class TestProjectCRUD:
             assert u.status_code == 200 and u.json()["tagline"] == "upd"
             g = requests.get(f"{BASE_URL}/api/projects/{slug}", headers=master).json()
             assert g["member_ids"] == [marcola[1]] and g["color"] == "#10B981"
-            # rename clash with PDAX
-            assert requests.put(f"{BASE_URL}/api/projects/{slug}", headers=master, json={"name": "pdax"}).status_code == 409
+            # rename clash with Projeto 1
+            assert requests.put(f"{BASE_URL}/api/projects/{slug}", headers=master, json={"name": "projeto 1"}).status_code == 409
             # web lost access
             assert requests.get(f"{BASE_URL}/api/projects/{slug}", headers=web[0]).status_code == 404
             assert requests.get(f"{BASE_URL}/api/projects/{slug}", headers=marcola[0]).status_code == 200
@@ -140,14 +140,14 @@ class TestProjectCRUD:
     def test_delete_pulls_domain_links(self, master, temp_project, projects):
         dn = f"test-{uuid.uuid4().hex[:6]}.donas.com.br"
         r = requests.post(f"{BASE_URL}/api/domains", headers=master,
-                          json={"name": dn, "project_ids": [temp_project["id"], projects["pdax"]["id"]]})
+                          json={"name": dn, "project_ids": [temp_project["id"], projects["projeto-1"]["id"]]})
         assert r.status_code == 200, r.text
         did = r.json()["id"]
         try:
             assert requests.get(f"{BASE_URL}/api/projects/{temp_project['slug']}", headers=master).json()["domains_count"] == 1
             assert requests.delete(f"{BASE_URL}/api/projects/{temp_project['slug']}", headers=master).status_code == 200
             d = [x for x in requests.get(f"{BASE_URL}/api/domains", headers=master).json() if x["id"] == did][0]
-            assert d["project_ids"] == [projects["pdax"]["id"]]
+            assert d["project_ids"] == [projects["projeto-1"]["id"]]
         finally:
             requests.delete(f"{BASE_URL}/api/domains/{did}", headers=master)
 
@@ -161,7 +161,7 @@ class TestAccess:
         mar_slugs = {p["slug"] for p in requests.get(f"{BASE_URL}/api/projects", headers=marcola[0]).json()}
         assert slug in mar_slugs
         master_slugs = {p["slug"] for p in requests.get(f"{BASE_URL}/api/projects", headers=master).json()}
-        assert slug in master_slugs and {"pdax", "bling"} <= master_slugs
+        assert slug in master_slugs and {"projeto-1", "projeto-2"} <= master_slugs
         for path in [f"/api/projects/{slug}", f"/api/projects/{slug}/credentials", f"/api/activity?project={slug}",
                      f"/api/domains?project={slug}", f"/api/projects/{pid}"]:
             assert requests.get(f"{BASE_URL}{path}", headers=web[0]).status_code == 404, path
@@ -189,7 +189,7 @@ class TestAccess:
 class TestCredentials:
     def test_masked_list(self, master, web):
         for h in (master, web[0]):
-            r = requests.get(f"{BASE_URL}/api/projects/pdax/credentials", headers=h)
+            r = requests.get(f"{BASE_URL}/api/projects/projeto-1/credentials", headers=h)
             assert r.status_code == 200 and len(r.json()) >= 1
             for c in r.json():
                 assert "value" not in c and "•" in c["masked"]
@@ -219,7 +219,7 @@ class TestCredentials:
         assert requests.delete(f"{base}/{cid}", headers=master).status_code == 404
 
     def test_operator_forbidden_writes_but_can_reveal(self, master, web, projects):
-        base = f"{BASE_URL}/api/projects/pdax/credentials"
+        base = f"{BASE_URL}/api/projects/projeto-1/credentials"
         cid = requests.get(base, headers=master).json()[0]["id"]
         assert requests.post(base, headers=web[0], json={"label": "TEST_x", "value": "y"}).status_code == 403
         assert requests.put(f"{base}/{cid}", headers=web[0], json={"label": "TEST_x", "value": "y"}).status_code == 403
@@ -231,20 +231,20 @@ class TestCredentials:
 # Domains with project_ids
 class TestDomains:
     def test_crud_flow(self, master, projects):
-        pdax, bling = projects["pdax"]["id"], projects["bling"]["id"]
+        p1, p2 = projects["projeto-1"]["id"], projects["projeto-2"]["id"]
         name = f"test-{uuid.uuid4().hex[:6]}.donas.com.br"
-        r = requests.post(f"{BASE_URL}/api/domains", headers=master, json={"name": name.upper(), "project_ids": [pdax, pdax], "notes": "TEST_"})
+        r = requests.post(f"{BASE_URL}/api/domains", headers=master, json={"name": name.upper(), "project_ids": [p1, p1], "notes": "TEST_"})
         assert r.status_code == 200, r.text
         d = r.json()
         did = d["id"]
         try:
-            assert d["name"] == name and d["project_ids"] == [pdax] and "integration" not in d
-            assert any(x["id"] == did for x in requests.get(f"{BASE_URL}/api/domains?project=pdax", headers=master).json())
-            assert all(x["id"] != did for x in requests.get(f"{BASE_URL}/api/domains?project=bling", headers=master).json())
+            assert d["name"] == name and d["project_ids"] == [p1] and "integration" not in d
+            assert any(x["id"] == did for x in requests.get(f"{BASE_URL}/api/domains?project=projeto-1", headers=master).json())
+            assert all(x["id"] != did for x in requests.get(f"{BASE_URL}/api/domains?project=projeto-2", headers=master).json())
             assert requests.post(f"{BASE_URL}/api/domains", headers=master, json={"name": name}).status_code == 409
             assert requests.post(f"{BASE_URL}/api/domains", headers=master, json={"name": "test-z" + name, "project_ids": ["000000000000000000000000"]}).status_code == 400
-            u = requests.put(f"{BASE_URL}/api/domains/{did}", headers=master, json={"name": name, "environment": "Homologação", "project_ids": [bling], "ssl": False, "active": False})
-            assert u.status_code == 200 and u.json()["project_ids"] == [bling]
+            u = requests.put(f"{BASE_URL}/api/domains/{did}", headers=master, json={"name": name, "environment": "Homologação", "project_ids": [p2], "ssl": False, "active": False})
+            assert u.status_code == 200 and u.json()["project_ids"] == [p2]
             assert requests.put(f"{BASE_URL}/api/domains/{did}", headers=master, json={"name": name, "project_ids": ["bad"]}).status_code == 400
             assert requests.put(f"{BASE_URL}/api/domains/{did}", headers=master, json={"name": "api.donas.com.br"}).status_code == 409
         finally:
@@ -252,9 +252,9 @@ class TestDomains:
         assert requests.delete(f"{BASE_URL}/api/domains/{did}", headers=master).status_code == 404
 
     def test_operator_keeps_hidden_links(self, master, web, projects, temp_project):
-        pdax = projects["pdax"]["id"]
+        p1 = projects["projeto-1"]["id"]
         name = f"test-{uuid.uuid4().hex[:6]}.donas.com.br"
-        did = requests.post(f"{BASE_URL}/api/domains", headers=master, json={"name": name, "project_ids": [pdax, temp_project["id"]]}).json()["id"]
+        did = requests.post(f"{BASE_URL}/api/domains", headers=master, json={"name": name, "project_ids": [p1, temp_project["id"]]}).json()["id"]
         try:
             u = requests.put(f"{BASE_URL}/api/domains/{did}", headers=web[0], json={"name": name, "project_ids": []})
             assert u.status_code == 200

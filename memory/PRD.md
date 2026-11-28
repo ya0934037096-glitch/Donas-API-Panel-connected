@@ -1,10 +1,10 @@
 # Donas API Panel connected — PRD
 
 ## Original problem
-Painel administrativo "Donas API Panel connected" (pt-BR), inspirado no Donatello: área de Dashboard, ala de Domínios, ala de Configurações, dois cards PDAX e BLING. Visual sofisticado, usando as imagens enviadas.
+Painel administrativo "Donas API Panel connected" (pt-BR), inspirado no Donatello: área de Dashboard, ala de Domínios, ala de Configurações, dois cards de projeto. Visual sofisticado, usando as imagens enviadas.
 
 ## User choices
-- PDAX/BLING cards: só visual (MOCKED)
+- Cards Projeto 1/Projeto 2: só visual (MOCKED)
 - Login email/usuário + senha: master donas@gmail.com; operadores web, marcola
 - Domínios: cadastrar, editar, remover
 - Usar as imagens do Donatello
@@ -14,13 +14,13 @@ FastAPI + MongoDB (users, domains, settings), JWT bearer (bcrypt), seed via .env
 
 ## Implemented (2026-11-27)
 - Login (email or username), 7-day session, logout (desktop + mobile)
-- Dashboard: hero, KPIs, PDAX & BLING cards (simulated), activity feed (mock)
+- Dashboard: hero, KPIs, Projeto 1 & Projeto 2 cards (simulated), activity feed (mock)
 - Domains CRUD with search, validation, duplicate check, delete confirm
 - Settings: panel/webhooks (master only), change password, users list
 
 ## Iteration 2 (2026-11-28) — Hub de projetos
 - Panel is now generic: `projects` collection (name, slug, tagline, description, color, image, status, member_ids, credentials[])
-- PDAX & BLING seeded as projects; legacy domain `integration` migrated to `project_ids`
+- Projeto 1 & Projeto 2 seeded as projects; legacy domain `integration` migrated to `project_ids`
 - Project page template (/projetos/:slug): hero, KPIs, tabs Visão geral (EXAMPLE metrics) / Domínios / Credenciais (masked, reveal logged, master edits) / Histórico
 - Master creates/edits/removes projects and picks operators with access; operators only see their projects
 - Real activity log (`activity` collection) on dashboard and per project
@@ -28,6 +28,9 @@ FastAPI + MongoDB (users, domains, settings), JWT bearer (bcrypt), seed via .env
 - Webhooks moved from Settings into each project's Credenciais
 
 ## Backlog
-- P1: real PDAX and Bling API connections (keys already stored per project in Credenciais)
+- P1: real API connections for Projeto 1 and Projeto 2 (keys already stored per project in Credenciais)
 - P1: per-role permissions for domains; login rate limiting
 - P2: real activity log, DNS/SSL verification, user management UI
+
+## Iteration 3 (2026-11-28)
+- Renamed projects: PDAX -> Projeto 1 (slug projeto-1), BLING -> Projeto 2 (slug projeto-2); migration on startup updates existing DB (names, slugs, descriptions, sample credential URLs, sample domains, activity)
