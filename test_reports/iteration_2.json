@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the projects hub (PDAX/BLING template) end to end. Backend: 21/21 pytest pass after rewriting test_donas_api.py for project_ids. Covered projects CRUD/RBAC/409, member access control (404 for non-members), masked credentials, reveal + activity logging, credentials CRUD with 403 for operators and 422 validation, activity scoping, domains with project_ids (validation, ?project filter, operator scope, hidden links kept), and regressions for auth, settings and change-password. Frontend as master: dashboard cards/KPIs/activity, sidebar MEUS PROJETOS and '+', /projetos search and create dialog (status, color, image, member checkbox) that navigates to the new project, project page hero/KPIs/4 tabs with ?aba= deep link, simulated ping toast, domain CRUD with the project chip preselected, credential add/edit/reveal/copy/delete, project edit/delete back to /projetos with not-found page after. As operator web: hidden project not visible and its URL shows not found, no master controls, readonly note shown, reveal/copy work. /dominios filter chips and project tags work. Settings shows the webhooks-moved note. Main issues: mobile layout of the activity list and a small horizontal overflow on the project page.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PUT /api/projects/{slug}/credentials", "issue": "Whitespace-only value ('   ') is accepted (min_length counts spaces). Strip the value or reject blank values."},
+      {"endpoint": "mask() in server.py", "issue": "Masking shows the first 4 and last 4 characters for any value longer than 8. A 10-12 character password shows 8 of its characters. For kind Senha/Chave, or short values, mask everything or show fewer characters."},
+      {"endpoint": "DELETE /api/projects/{slug}", "issue": "The 'Projeto X removido' activity is logged with project_ids=[], so every operator sees it in GET /api/activity, including operators who never had access. The project name leaks."},
+      {"endpoint": "POST /api/projects", "issue": "Names that slugify to the fallback 'projeto' (e.g. '!!') get slug 'projeto'. A second such name returns 409 'Já existe um projeto com esse nome' even though the name differs. Same confusing 409 when a renamed project still owns the old slug (renaming keeps the slug)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ActivityList (project Histórico tab, overview, dashboard) at 390px", "issues": ["Row uses flex-wrap with time (w-24), badge, message (flex-1) and user on one line, so the message gets squeezed to about 70px. Text wraps word by word, and long domain names overflow the panel. Fix: give the message span basis-full sm:basis-auto break-words (or put it on its own line on mobile)."]},
+      {"screen": "Project page / Dashboard KPI cards at 390px", "issues": ["The EXEMPLO tag in the 'DISPONIBILIDADE' and 'REQUISIÇÕES' KPI headers sticks out of the card, making the document 399px wide (horizontal scroll). Let the header wrap, or hide the tag label on small screens.", "Tabs list wraps with 'Histórico' on a second row; acceptable, but horizontal scroll may look cleaner."]},
+      {"screen": "CredentialDialog edit", "issues": ["The value input is empty when editing (it is required), so the master must re-enter the secret just to rename the label. Add a hint/placeholder, or make value optional on edit."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_donas_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix ActivityList mobile layout (message column squeezed, overflow)",
+    "Fix 9px horizontal overflow on mobile caused by the EXEMPLO tag in KPI headers",
+    "Strip or reject whitespace-only credential values",
+    "Make masking safer for short secrets (Senha/Chave)",
+    "Log project deletion so operators without access cannot see it (e.g. keep the deleted id in project_ids, or show it to master only)"
+  ],
+  "critical_code_review_comments": [
+    "update_project keeps the old slug after a rename. That is OK for stable URLs, but slug collisions then produce 409 with a misleading message.",
+    "list_domains with ?project= replaces the scope query entirely. Safe because get_project_or_404 checks access, but worth a comment.",
+    "PUT /api/projects requires the full body; omitting member_ids removes all members. The frontend always sends it, so this is fine for the UI.",
+    "SettingsIn still carries pdax_webhook/bling_webhook (legacy). Fine for migration, but can be removed later."
+  ],
+  "updated_files": ["/app/backend/tests/test_donas_api.py"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "~95% (all flows pass; mobile design issues)"},
+  "seed_data_creation": "None kept. Created and deleted: TEST_ projects (TEST_UIProj, TEST_Hidden, '!!' slug projeto, pytest temp projects), test-*.donas.com.br domains, TEST_ credentials (including a TEST_ws credential on PDAX, removed). PDAX/BLING still have 2 members each and their original credentials and 4 seed domains. All passwords restored and verified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the tests with: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_donas_api.py -n 0. Tests create TEST_ projects with marcola as the only member (to check web's isolation) and clean up. The activity collection keeps logs from test runs (expected)."
+}

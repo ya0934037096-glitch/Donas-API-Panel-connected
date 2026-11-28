@@ -14,8 +14,8 @@ const greeting = () => {
 
 const Kpi = ({ icon: Icon, label, value, sub, id, delay, example }) => (
   <div data-testid={id} className="panel p-5 rise" style={{ animationDelay: `${delay}ms` }}>
-    <div className="flex items-center justify-between">
-      <p className="font-mono text-[10px] tracking-[0.2em] text-[#64748B] uppercase">{label}</p>
+    <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <p className="font-mono text-[10px] tracking-[0.2em] text-[#64748B] uppercase truncate">{label}</p>
       {example ? <span className="font-mono text-[9px] tracking-widest text-[#475569] border border-[#262B3D] rounded px-1.5 py-0.5">EXEMPLO</span> : <Icon className="h-4 w-4 text-[#A855F7]" />}
     </div>
     <p className="font-display text-3xl font-bold text-white mt-3">{value}</p>

@@ -18,7 +18,16 @@ FastAPI + MongoDB (users, domains, settings), JWT bearer (bcrypt), seed via .env
 - Domains CRUD with search, validation, duplicate check, delete confirm
 - Settings: panel/webhooks (master only), change password, users list
 
+## Iteration 2 (2026-11-28) — Hub de projetos
+- Panel is now generic: `projects` collection (name, slug, tagline, description, color, image, status, member_ids, credentials[])
+- PDAX & BLING seeded as projects; legacy domain `integration` migrated to `project_ids`
+- Project page template (/projetos/:slug): hero, KPIs, tabs Visão geral (EXAMPLE metrics) / Domínios / Credenciais (masked, reveal logged, master edits) / Histórico
+- Master creates/edits/removes projects and picks operators with access; operators only see their projects
+- Real activity log (`activity` collection) on dashboard and per project
+- Sidebar "Meus projetos", /projetos hub with search, domains page with project filter
+- Webhooks moved from Settings into each project's Credenciais
+
 ## Backlog
-- P1: real PDAX and Bling API connections (keys in Settings)
+- P1: real PDAX and Bling API connections (keys already stored per project in Credenciais)
 - P1: per-role permissions for domains; login rate limiting
 - P2: real activity log, DNS/SSL verification, user management UI

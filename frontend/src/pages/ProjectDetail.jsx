@@ -19,8 +19,8 @@ const ExampleTag = () => <span className="font-mono text-[9px] tracking-widest t
 
 const Kpi = ({ icon: Icon, label, value, sub, color, id, example }) => (
   <div data-testid={id} className="panel p-5">
-    <div className="flex items-center justify-between">
-      <p className="font-mono text-[10px] tracking-[0.2em] text-[#64748B] uppercase">{label}</p>
+    <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <p className="font-mono text-[10px] tracking-[0.2em] text-[#64748B] uppercase truncate">{label}</p>
       {example ? <ExampleTag /> : <Icon className="h-4 w-4" style={{ color }} />}
     </div>
     <p className="font-display text-3xl font-bold text-white mt-3">{value}</p>

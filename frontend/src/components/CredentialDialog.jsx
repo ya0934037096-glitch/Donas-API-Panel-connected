@@ -43,9 +43,9 @@ export const CredentialDialog = ({ open, onOpenChange, initial, onSave }) => {
           </div>
           <div className="space-y-2">
             <Label className="font-mono text-[10px] tracking-widest text-[#94A3B8] uppercase">Valor</Label>
-            <Input data-testid="credential-value-input" value={form.value} onChange={(e) => set("value")(e.target.value)} required autoComplete="off"
-              placeholder={initial ? "Digite o novo valor" : "Cole aqui o valor"} className="bg-[#08090D] font-mono" />
-            {initial && <p className="text-xs text-[#64748B]">Por segurança, o valor atual não é exibido aqui. Informe o novo valor.</p>}
+            <Input data-testid="credential-value-input" value={form.value} onChange={(e) => set("value")(e.target.value)} required={!initial} autoComplete="off"
+              placeholder={initial ? "Deixe em branco para manter o valor atual" : "Cole aqui o valor"} className="bg-[#08090D] font-mono" />
+            {initial && <p className="text-xs text-[#64748B]">Por segurança, o valor atual não é exibido aqui. Preencha só se quiser trocá-lo.</p>}
           </div>
           <DialogFooter>
             <button type="button" onClick={() => onOpenChange(false)} data-testid="credential-cancel-btn" className="px-4 py-2 rounded-lg text-sm border border-[#262B3D] text-[#94A3B8] hover:text-white">Cancelar</button>

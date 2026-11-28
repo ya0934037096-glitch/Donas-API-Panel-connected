@@ -118,10 +118,14 @@ class CredentialIn(BaseModel):
     kind: Literal["URL", "Token", "Webhook", "Chave", "Senha", "Outro"] = "Token"
     value: str = Field(min_length=1, max_length=4000)
 
-    @field_validator("label", mode="before")
+    @field_validator("label", "value", mode="before")
     @classmethod
-    def strip_label(cls, v):
+    def strip_text(cls, v):
         return str(v).strip()
+
+
+class CredentialUpdate(CredentialIn):
+    value: str = Field(default="", max_length=4000)  # empty = keep current value
 
 
 class ProjectIn(BaseModel):
@@ -285,10 +289,12 @@ async def get_project_or_404(slug: str, user: User) -> Project:
     return p
 
 
-def mask(v: str) -> str:
-    if len(v) <= 8:
-        return "•" * len(v)
-    return f"{v[:4]}{'•' * 8}{v[-4:]}"
+def mask(v: str, kind: str = "Token") -> str:
+    if kind in ("URL", "Webhook") and len(v) > 12:
+        return f"{v[:4]}{'•' * 8}{v[-4:]}"
+    if kind not in ("Senha", "Chave") and len(v) >= 16:
+        return f"{'•' * 8}{v[-4:]}"
+    return "•" * 8
 
 
 async def log(user: User, message: str, project_ids: list[str] | None = None, kind: str = "info"):
@@ -339,9 +345,12 @@ async def list_projects(user: User = Depends(get_current_user)):
 
 @api.post("/projects", response_model=ProjectOut)
 async def create_project(body: ProjectIn, user: User = Depends(require_master)):
-    base = slugify(body.name)
-    if await db.projects.find_one({"$or": [{"slug": base}, {"name": {"$regex": f"^{re.escape(body.name)}$", "$options": "i"}}]}):
+    if await db.projects.find_one({"name": {"$regex": f"^{re.escape(body.name)}$", "$options": "i"}}):
         raise HTTPException(409, "Já existe um projeto com esse nome")
+    base, n = slugify(body.name), 2
+    root = base
+    while await db.projects.find_one({"slug": base}):
+        base, n = f"{root}-{n}", n + 1
     p = Project(**{**body.model_dump(), "member_ids": await validate_members(body.member_ids)},
                 slug=base, created_at=now_iso(), updated_at=now_iso())
     res = await db.projects.insert_one(p.to_mongo())
@@ -370,9 +379,10 @@ async def update_project(slug: str, body: ProjectIn, user: User = Depends(requir
 @api.delete("/projects/{slug}")
 async def delete_project(slug: str, user: User = Depends(require_master)):
     p = await get_project_or_404(slug, user)
+    # keep the deleted id so only the master (who sees everything) gets this entry
+    await log(user, f"Projeto {p.name} removido", [p.id], "delete")
     await db.projects.delete_one({"_id": ObjectId(p.id)})
     await db.domains.update_many({"project_ids": p.id}, {"$pull": {"project_ids": p.id}})
-    await log(user, f"Projeto {p.name} removido", [], "delete")
     return {"ok": True}
 
 
@@ -380,7 +390,7 @@ async def delete_project(slug: str, user: User = Depends(require_master)):
 @api.get("/projects/{slug}/credentials", response_model=list[CredentialOut])
 async def list_credentials(slug: str, user: User = Depends(get_current_user)):
     p = await get_project_or_404(slug, user)
-    return [CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value), updated_at=c.updated_at) for c in p.credentials]
+    return [CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value, c.kind), updated_at=c.updated_at) for c in p.credentials]
 
 
 @api.get("/projects/{slug}/credentials/{cid}/reveal")
@@ -399,21 +409,23 @@ async def add_credential(slug: str, body: CredentialIn, user: User = Depends(req
     c = Credential(**body.model_dump(), updated_at=now_iso())
     await db.projects.update_one({"_id": ObjectId(p.id)}, {"$push": {"credentials": c.model_dump()}})
     await log(user, f"Credencial \"{c.label}\" adicionada", [p.id], "secret")
-    return CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value), updated_at=c.updated_at)
+    return CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value, c.kind), updated_at=c.updated_at)
 
 
 @api.put("/projects/{slug}/credentials/{cid}", response_model=CredentialOut)
-async def update_credential(slug: str, cid: str, body: CredentialIn, user: User = Depends(require_master)):
+async def update_credential(slug: str, cid: str, body: CredentialUpdate, user: User = Depends(require_master)):
     p = await get_project_or_404(slug, user)
+    c = next((c for c in p.credentials if c.id == cid), None)
+    if not c:
+        raise HTTPException(404, "Credencial não encontrada")
+    value = body.value or c.value
     ts = now_iso()
-    res = await db.projects.update_one(
+    await db.projects.update_one(
         {"_id": ObjectId(p.id), "credentials.id": cid},
         {"$set": {"credentials.$.label": body.label, "credentials.$.kind": body.kind,
-                  "credentials.$.value": body.value, "credentials.$.updated_at": ts}})
-    if not res.matched_count:
-        raise HTTPException(404, "Credencial não encontrada")
+                  "credentials.$.value": value, "credentials.$.updated_at": ts}})
     await log(user, f"Credencial \"{body.label}\" atualizada", [p.id], "secret")
-    return CredentialOut(id=cid, label=body.label, kind=body.kind, masked=mask(body.value), updated_at=ts)
+    return CredentialOut(id=cid, label=body.label, kind=body.kind, masked=mask(value, body.kind), updated_at=ts)
 
 
 @api.delete("/projects/{slug}/credentials/{cid}")

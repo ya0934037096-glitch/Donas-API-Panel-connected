@@ -15,11 +15,11 @@ export const ActivityList = ({ items, showProject = true, testId = "activity-lis
       {items.map((a) => {
         const k = KIND[a.kind] || KIND.info;
         return (
-          <li key={a.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1 py-3">
-            <span className="font-mono text-xs text-[#64748B] w-24 shrink-0">{fmtTime(a.at)}</span>
+          <li key={a.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1.5 py-3">
+            <span className="font-mono text-xs text-[#64748B] sm:w-24 shrink-0">{fmtTime(a.at)}</span>
             <span className="font-mono text-[10px] tracking-widest px-2 py-0.5 rounded shrink-0" style={{ color: k.c, background: `${k.c}18` }}>{k.l}</span>
-            <span className="text-sm text-[#CBD5E1] flex-1 min-w-0">{a.message}</span>
-            <span className="text-xs text-[#64748B] shrink-0">
+            <span className="text-sm text-[#CBD5E1] order-last sm:order-none basis-full sm:basis-auto sm:flex-1 min-w-0 break-words">{a.message}</span>
+            <span className="text-xs text-[#64748B] ml-auto sm:ml-0 truncate max-w-[60%] sm:max-w-none">
               {showProject && a.project_names?.length > 0 && <span className="text-[#94A3B8]">{a.project_names.join(", ")} · </span>}
               {a.user_name}
             </span>
