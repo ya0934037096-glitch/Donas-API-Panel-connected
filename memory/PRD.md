@@ -39,3 +39,12 @@ FastAPI + MongoDB (users, domains, settings), JWT bearer (bcrypt), seed via .env
 - Hero antigo + KPIs substituídos pelo novo cabeçalho; mesmo modelo serve para qualquer projeto
 - BLOCK/IPS ainda é placeholder (toast "em breve")
 - Renamed projects: PDAX -> Projeto 1 (slug projeto-1), BLING -> Projeto 2 (slug projeto-2); migration on startup updates existing DB (names, slugs, descriptions, sample credential URLs, sample domains, activity)
+
+## Iteration 5 (2026-11-28) — Cabeçalho do projeto funcional (rastreamento real)
+- Abas da página do projeto removidas; Carteiras e Domínios abrem em modal pelo cabeçalho
+- backend/tracking.py: API pública /api/track/{slug}/session|click|data|status|script.js (sem login), coleções visitor_sessions, track_events, blocked_ips
+- Online/Ausente/Offline reais: Ausente após 5s sem atividade (script), Offline sem sinal por 15s ou "leave"
+- Modais: Visitantes (filtros + bloquear IP), Clicks (Ver detalhes), Dados recebidos, BLOCK/IPS (IP ou faixa CIDR, motivo, desbloquear)
+- IP bloqueado: recusado (403 kick), sessões marcadas e script troca a página por "Acesso bloqueado"
+- Lixeiras de Clicks/Dados (só master), tema claro/escuro (theme-light.css, salvo no aparelho), Som ON/OFF com bipes em novo visitante/clique/dado
+- Começa vazio; geolocalização só se enviada no payload ou header cf-ipcountry
