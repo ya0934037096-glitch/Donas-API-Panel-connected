@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowLeft, Pencil, Trash2, Plus, Globe, KeyRound, Users, Gauge, Eye, EyeOff, Copy, Zap, RefreshCw, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Plus, Globe, KeyRound, Users, Gauge, Eye, EyeOff, Copy, Zap, RefreshCw, ShieldAlert, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -9,9 +9,11 @@ import { useProjects } from "@/context/ProjectsContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { resolveImage, imageFocus, STATUS_COLOR, wave, exampleMetrics, fmtTime } from "@/lib/projects";
 import { ProjectDialog } from "@/components/ProjectDialog";
+import { ProjectHeader } from "@/components/ProjectHeader";
 import { DomainDialog } from "@/components/DomainDialog";
 import { DomainTable } from "@/components/DomainTable";
 import { CredentialDialog } from "@/components/CredentialDialog";
+import { WalletDialog } from "@/components/WalletDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ActivityList } from "@/components/ActivityList";
 
@@ -221,10 +223,78 @@ const Credentials = ({ project, isMaster, onChange }) => {
   );
 };
 
+/* ---------------- Wallets tab ---------------- */
+const shortAddr = (a = "") => (a.length > 18 ? `${a.slice(0, 10)}…${a.slice(-6)}` : a);
+
+const Wallets = ({ project, isMaster, onChange }) => {
+  const [items, setItems] = useState([]);
+  const [dialog, setDialog] = useState({ open: false, item: null });
+  const [toDelete, setToDelete] = useState(null);
+  const base = `/projects/${project.slug}/wallets`;
+  const load = useCallback(() => api.get(base).then((r) => setItems(r.data)), [base]);
+  useEffect(() => { load(); }, [load]);
+
+  const copy = async (w) => {
+    try { await navigator.clipboard.writeText(w.address); toast.success(`Endereço de "${w.label}" copiado`); }
+    catch { toast.error("Não foi possível copiar"); }
+  };
+  const save = async (payload) => {
+    try {
+      if (dialog.item) await api.put(`${base}/${dialog.item.id}`, payload);
+      else await api.post(base, payload);
+      toast.success(dialog.item ? "Carteira atualizada" : "Carteira adicionada");
+      setDialog({ open: false, item: null });
+      load(); onChange();
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  const remove = async () => {
+    try { await api.delete(`${base}/${toDelete.id}`); toast.success("Carteira removida"); load(); onChange(); } catch (e) { toast.error(errMsg(e)); }
+    setToDelete(null);
+  };
+
+  return (
+    <div className="panel overflow-hidden">
+      <div className="p-4 border-b border-[#1D212E] flex flex-wrap gap-3 items-center justify-between">
+        <p className="text-sm text-[#94A3B8] flex items-center gap-2"><WalletIcon className="h-4 w-4" style={{ color: project.color }} /> Carteiras que você adiciona para acompanhar neste projeto.</p>
+        {isMaster && (
+          <button onClick={() => setDialog({ open: true, item: null })} data-testid="add-wallet-btn"
+            className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm text-white font-medium transition-opacity hover:opacity-90" style={{ background: project.color }}>
+            <Plus className="h-4 w-4" /> Nova carteira
+          </button>
+        )}
+      </div>
+      <ul className="divide-y divide-[#1D212E]" data-testid="wallets-list">
+        {items.map((w) => (
+          <li key={w.id} data-testid={`wallet-row-${w.id}`} className="flex flex-wrap md:flex-nowrap items-center gap-4 px-5 py-4">
+            <span className="font-mono text-[10px] tracking-widest px-2 py-1 rounded text-[#C4B5FD] bg-[#8B5CF6]/10 w-24 text-center shrink-0">{w.network.toUpperCase()}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-white">{w.label}</p>
+              <p className="font-mono text-xs text-[#94A3B8] mt-0.5 break-all">{shortAddr(w.address)}</p>
+            </div>
+            <div className="flex shrink-0">
+              <button onClick={() => copy(w)} data-testid={`copy-wallet-${w.id}`} title="Copiar endereço" className="p-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#1D212E]"><Copy className="h-4 w-4" /></button>
+              {isMaster && <>
+                <button onClick={() => setDialog({ open: true, item: w })} data-testid={`edit-wallet-${w.id}`} title="Editar" className="p-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#1D212E]"><Pencil className="h-4 w-4" /></button>
+                <button onClick={() => setToDelete(w)} data-testid={`delete-wallet-${w.id}`} title="Remover" className="p-2 rounded-lg text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#1D212E]"><Trash2 className="h-4 w-4" /></button>
+              </>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {items.length === 0 && <p data-testid="wallets-empty" className="p-10 text-center text-sm text-[#64748B]">Nenhuma carteira adicionada.</p>}
+      {!isMaster && <p className="px-5 py-3 text-xs text-[#F59E0B] border-t border-[#1D212E]">Somente o master pode adicionar, editar ou remover carteiras.</p>}
+      <WalletDialog open={dialog.open} initial={dialog.item} onOpenChange={(open) => setDialog((s) => ({ ...s, open }))} onSave={save} />
+      <ConfirmDialog open={!!toDelete} onCancel={() => setToDelete(null)} onConfirm={remove} title="Remover carteira?">
+        <span className="text-white">{toDelete?.label}</span> será removida deste projeto.
+      </ConfirmDialog>
+    </div>
+  );
+};
+
 /* ---------------- Page ---------------- */
 export default function ProjectDetail() {
   const { slug } = useParams();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const isMaster = user?.role === "master";
   const { projects, reload } = useProjects();
   const navigate = useNavigate();
@@ -274,56 +344,41 @@ export default function ProjectDetail() {
   if (!project) return <div className="py-20 text-center font-mono text-xs tracking-widest text-[#A855F7]">CARREGANDO PROJETO...</div>;
 
   const p = project;
-  const sc = STATUS_COLOR[p.status] || "#10B981";
-  const m = exampleMetrics(p.slug);
 
   return (
     <div className="space-y-8" style={{ "--pc": p.color }}>
-      <Link to="/projetos" data-testid="back-to-projects" className="inline-flex items-center gap-2 text-xs font-mono tracking-widest text-[#64748B] hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> PROJETOS</Link>
+      <div className="flex items-center justify-between">
+        <Link to="/projetos" data-testid="back-to-projects" className="inline-flex items-center gap-2 text-xs font-mono tracking-widest text-[#64748B] hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> PROJETOS</Link>
+        {isMaster && (
+          <button onClick={() => setConfirmDelete(true)} data-testid="delete-project-btn" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-[#FCA5A5] border border-[#EF4444]/30 hover:bg-[#EF4444]/10">
+            <Trash2 className="h-3.5 w-3.5" /> Remover projeto
+          </button>
+        )}
+      </div>
 
-      <section data-testid="project-hero" className="relative overflow-hidden rounded-2xl border border-[#262B3D] min-h-[240px] noise rise -mt-4">
-        <img src={resolveImage(p.image)} alt="" style={imageFocus(p.image)} className="absolute right-0 top-0 h-full w-2/3 object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#08090D] via-[#08090D]/85 to-[#08090D]/10" />
-        <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full blur-3xl opacity-30" style={{ background: p.color }} />
-        <div className="relative p-8 lg:p-10 flex flex-wrap items-end justify-between gap-6">
-          <div className="max-w-xl">
-            <div className="flex items-center gap-3">
-              <p className="font-mono text-[11px] tracking-[0.3em]" style={{ color: p.color }}>PROJETO</p>
-              <span data-testid="project-status-badge" className="flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] border" style={{ color: sc, borderColor: `${sc}55`, background: `${sc}15` }}>
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: sc }} /> {p.status}
-              </span>
-            </div>
-            <h1 data-testid="project-title" className="font-display text-5xl sm:text-6xl font-bold text-white mt-3 tracking-tight">{p.name}</h1>
-            <p className="text-[#94A3B8] mt-2">{p.tagline}</p>
-          </div>
-          {isMaster && (
-            <div className="flex gap-3">
-              <button onClick={() => setEditOpen(true)} data-testid="edit-project-btn" className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm text-white border border-[#262B3D] bg-[#08090D]/60 backdrop-blur hover:border-[#475569]">
-                <Pencil className="h-4 w-4" /> Editar
-              </button>
-              <button onClick={() => setConfirmDelete(true)} data-testid="delete-project-btn" className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm text-[#FCA5A5] border border-[#EF4444]/30 bg-[#08090D]/60 backdrop-blur hover:bg-[#EF4444]/10">
-                <Trash2 className="h-4 w-4" /> Remover
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 rise" style={{ animationDelay: "80ms" }}>
-        <Kpi id="project-kpi-domains" icon={Globe} color={p.color} label="Domínios ativos" value={`${p.domains_active}/${p.domains_count}`} sub="ligados ao projeto" />
-        <Kpi id="project-kpi-credentials" icon={KeyRound} color={p.color} label="Credenciais" value={p.credentials_count} sub="guardadas com segurança" />
-        <Kpi id="project-kpi-members" icon={Users} color={p.color} label="Operadores" value={p.member_ids.length} sub="com acesso + master" />
-        <Kpi id="project-kpi-uptime" icon={Gauge} label="Disponibilidade" value={m.uptime} sub="últimos 30 dias" example />
-      </section>
+      <div className="rise -mt-4">
+        <ProjectHeader
+          project={p}
+          walletsCount={p.wallets_count}
+          onAdmin={() => (isMaster ? setEditOpen(true) : toast.info("Apenas o master pode administrar o projeto"))}
+          onDomains={() => goto("dominios")}
+          onBlock={() => toast.info("BLOCK/IPS: recurso de bloqueio chega em breve")}
+          onExit={logout}
+          onWallets={() => goto("carteiras")}
+          onClicks={() => goto("visao")}
+        />
+      </div>
 
       <Tabs value={tab} onValueChange={goto} className="rise" style={{ animationDelay: "140ms" }}>
         <TabsList className="bg-[#0F1117] border border-[#262B3D] mb-6 flex-wrap h-auto">
           <TabsTrigger value="visao" data-testid="project-tab-overview">Visão geral</TabsTrigger>
+          <TabsTrigger value="carteiras" data-testid="project-tab-wallets">Carteiras</TabsTrigger>
           <TabsTrigger value="dominios" data-testid="project-tab-domains">Domínios</TabsTrigger>
           <TabsTrigger value="credenciais" data-testid="project-tab-credentials">Credenciais</TabsTrigger>
           <TabsTrigger value="historico" data-testid="project-tab-history">Histórico</TabsTrigger>
         </TabsList>
         <TabsContent value="visao"><Overview project={p} activity={activity} onGoto={goto} /></TabsContent>
+        <TabsContent value="carteiras"><Wallets project={p} isMaster={isMaster} onChange={refresh} /></TabsContent>
         <TabsContent value="dominios"><ProjectDomains project={p} projects={projects} onChange={refresh} /></TabsContent>
         <TabsContent value="credenciais"><Credentials project={p} isMaster={isMaster} onChange={refresh} /></TabsContent>
         <TabsContent value="historico">

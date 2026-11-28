@@ -128,6 +128,25 @@ class CredentialUpdate(CredentialIn):
     value: str = Field(default="", max_length=4000)  # empty = keep current value
 
 
+class Wallet(BaseModel):
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    label: str
+    network: str = "Outro"
+    address: str = ""
+    created_at: str = ""
+
+
+class WalletIn(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    network: Literal["Bitcoin", "Ethereum", "BNB", "Solana", "Tron", "Polygon", "USDT", "Outro"] = "Outro"
+    address: str = Field(min_length=1, max_length=200)
+
+    @field_validator("label", "address", mode="before")
+    @classmethod
+    def strip_text(cls, v):
+        return str(v).strip()
+
+
 class ProjectIn(BaseModel):
     name: str = Field(min_length=2, max_length=40)
     tagline: str = Field(default="", max_length=80)
@@ -146,6 +165,7 @@ class ProjectIn(BaseModel):
 class Project(BaseDocument, ProjectIn):
     slug: str = ""
     credentials: list[Credential] = []
+    wallets: list[Wallet] = []
     created_at: str = ""
     updated_at: str = ""
 
@@ -154,6 +174,7 @@ class ProjectOut(ProjectIn):
     id: str
     slug: str
     credentials_count: int = 0
+    wallets_count: int = 0
     domains_count: int = 0
     domains_active: int = 0
     created_at: str = ""
@@ -310,8 +331,8 @@ async def log(user: User, message: str, project_ids: list[str] | None = None, ki
 async def project_out(p: Project) -> ProjectOut:
     total = await db.domains.count_documents({"project_ids": p.id})
     active = await db.domains.count_documents({"project_ids": p.id, "active": True})
-    return ProjectOut(**p.model_dump(exclude={"credentials"}), credentials_count=len(p.credentials),
-                      domains_count=total, domains_active=active)
+    return ProjectOut(**p.model_dump(exclude={"credentials", "wallets"}), credentials_count=len(p.credentials),
+                      wallets_count=len(p.wallets), domains_count=total, domains_active=active)
 
 
 async def validate_members(ids: list[str]) -> list[str]:
@@ -436,6 +457,46 @@ async def delete_credential(slug: str, cid: str, user: User = Depends(require_ma
         raise HTTPException(404, "Credencial não encontrada")
     await db.projects.update_one({"_id": ObjectId(p.id)}, {"$pull": {"credentials": {"id": cid}}})
     await log(user, f"Credencial \"{c.label}\" removida", [p.id], "delete")
+    return {"ok": True}
+
+
+# ---------- wallets ----------
+@api.get("/projects/{slug}/wallets", response_model=list[Wallet])
+async def list_wallets(slug: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    return p.wallets
+
+
+@api.post("/projects/{slug}/wallets", response_model=Wallet)
+async def add_wallet(slug: str, body: WalletIn, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    w = Wallet(**body.model_dump(), created_at=now_iso())
+    await db.projects.update_one({"_id": ObjectId(p.id)}, {"$push": {"wallets": w.model_dump()}})
+    await log(user, f"Carteira \"{w.label}\" adicionada", [p.id], "wallet")
+    return w
+
+
+@api.put("/projects/{slug}/wallets/{wid}", response_model=Wallet)
+async def update_wallet(slug: str, wid: str, body: WalletIn, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    w = next((w for w in p.wallets if w.id == wid), None)
+    if not w:
+        raise HTTPException(404, "Carteira não encontrada")
+    await db.projects.update_one(
+        {"_id": ObjectId(p.id), "wallets.id": wid},
+        {"$set": {"wallets.$.label": body.label, "wallets.$.network": body.network, "wallets.$.address": body.address}})
+    await log(user, f"Carteira \"{body.label}\" atualizada", [p.id], "wallet")
+    return Wallet(id=wid, label=body.label, network=body.network, address=body.address, created_at=w.created_at)
+
+
+@api.delete("/projects/{slug}/wallets/{wid}")
+async def delete_wallet(slug: str, wid: str, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    w = next((w for w in p.wallets if w.id == wid), None)
+    if not w:
+        raise HTTPException(404, "Carteira não encontrada")
+    await db.projects.update_one({"_id": ObjectId(p.id)}, {"$pull": {"wallets": {"id": wid}}})
+    await log(user, f"Carteira \"{w.label}\" removida", [p.id], "delete")
     return {"ok": True}
 
 

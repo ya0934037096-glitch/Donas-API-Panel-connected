@@ -32,5 +32,10 @@ FastAPI + MongoDB (users, domains, settings), JWT bearer (bcrypt), seed via .env
 - P1: per-role permissions for domains; login rate limiting
 - P2: real activity log, DNS/SSL verification, user management UI
 
-## Iteration 3 (2026-11-28)
+## Iteration 4 (2026-11-28) — Modelo de cabeçalho do projeto
+- ProjectHeader.jsx reutilizável (igual à imagem enviada): barra com logo, relógio ao vivo, data, tema, Som ON/OFF, Administração, Domínios, BLOCK/IPS, Sair; 4 cards (VISITANTES online/ausente/offline, CLICKS, DADOS+WALLETS, ÚLTIMOS ACESSOS com bandeira/dispositivo/navegador)
+- VISITANTES/CLICKS/DADOS/ACESSOS = dados de EXEMPLO (helper headerMetrics em lib/projects.js) até ligar rastreamento real
+- WALLETS = carteiras reais por projeto (model Wallet; endpoints GET/POST/PUT/DELETE /api/projects/{slug}/wallets, master-only para escrita); nova aba Carteiras + WalletDialog
+- Hero antigo + KPIs substituídos pelo novo cabeçalho; mesmo modelo serve para qualquer projeto
+- BLOCK/IPS ainda é placeholder (toast "em breve")
 - Renamed projects: PDAX -> Projeto 1 (slug projeto-1), BLING -> Projeto 2 (slug projeto-2); migration on startup updates existing DB (names, slugs, descriptions, sample credential URLs, sample domains, activity)

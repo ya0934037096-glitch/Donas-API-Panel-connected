@@ -49,3 +49,42 @@ export const exampleMetrics = (slug) => {
 
 export const fmtTime = (iso) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+
+export const NETWORKS = ["Bitcoin", "Ethereum", "BNB", "Solana", "Tron", "Polygon", "USDT", "Outro"];
+
+// Example (simulated) live header data, deterministic per project
+const GEO = [
+  { flag: "🇧🇷", city: "São Paulo, SP", country: "Brasil" },
+  { flag: "🇧🇷", city: "Rio de Janeiro, RJ", country: "Brasil" },
+  { flag: "🇵🇹", city: "Lisboa", country: "Portugal" },
+  { flag: "🇯🇵", city: "Tokyo", country: "Japão" },
+  { flag: "🇺🇸", city: "Miami, FL", country: "EUA" },
+  { flag: "🇵🇭", city: "Cebu City", country: "Filipinas" },
+  { flag: "🇪🇸", city: "Madrid", country: "Espanha" },
+  { flag: "🇩🇪", city: "Berlim", country: "Alemanha" },
+];
+const DEVICES = ["desktop", "mobile"];
+const OS = ["windows", "apple", "android"];
+const BROWSERS = ["chrome", "safari", "firefox"];
+
+export const headerMetrics = (slug) => {
+  const r = rng(hash(slug) + 7);
+  const online = Math.round(r() * 6);
+  const away = Math.round(r() * 3);
+  const offline = 4 + Math.round(r() * 20);
+  const access = Array.from({ length: 4 }, () => {
+    const g = GEO[Math.floor(r() * GEO.length)];
+    return {
+      ...g,
+      device: DEVICES[Math.floor(r() * DEVICES.length)],
+      os: OS[Math.floor(r() * OS.length)],
+      browser: BROWSERS[Math.floor(r() * BROWSERS.length)],
+    };
+  });
+  return {
+    online, away, offline,
+    clicks: Math.round(r() * 40),
+    data: Math.round(r() * 30),
+    access,
+  };
+};
