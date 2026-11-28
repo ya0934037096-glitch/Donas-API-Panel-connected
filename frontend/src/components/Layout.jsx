@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
-import { LayoutDashboard, Globe, Settings, LogOut, Activity, FolderKanban, Plus } from "lucide-react";
+import { useState } from "react";
+import { LayoutDashboard, Globe, Settings, LogOut, Activity, FolderKanban, Plus, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
 import { IMAGES } from "@/lib/api";
@@ -11,53 +12,65 @@ const NAV = [
   { to: "/configuracoes", label: "Configurações", icon: Settings, id: "nav-settings" },
 ];
 
-const Sidebar = () => {
+const Sidebar = ({ collapsed, onToggle }) => {
   const { user, logout } = useAuth();
   const { projects } = useProjects();
   return (
-    <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-[#1D212E] bg-[#0B0C11] h-screen sticky top-0">
-      <div className="px-5 pt-6 pb-7">
-        <img src={IMAGES.logo} alt="Donnas" data-testid="sidebar-logo" className="h-20 w-auto object-contain -ml-3 -my-2" />
-        <p className="font-mono text-[9px] tracking-[0.22em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
+    <aside data-testid="sidebar" className={`hidden md:flex ${collapsed ? "w-[72px]" : "w-64"} shrink-0 flex-col border-r border-[#1D212E] bg-[#0B0C11] h-screen sticky top-0 transition-[width] duration-300 ease-in-out`}>
+      <div className={`flex items-center ${collapsed ? "justify-center px-2" : "justify-between px-5"} pt-6 pb-7`}>
+        {!collapsed && (
+          <div>
+            <img src={IMAGES.logo} alt="Donnas" data-testid="sidebar-logo" className="h-20 w-auto object-contain -ml-3 -my-2" />
+            <p className="font-mono text-[9px] tracking-[0.22em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
+          </div>
+        )}
+        <button onClick={onToggle} data-testid="sidebar-toggle" title={collapsed ? "Expandir menu" : "Recolher menu"}
+          className="p-2 rounded-lg text-[#64748B] hover:text-white hover:bg-[#161922] transition-colors shrink-0">
+          {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+        </button>
       </div>
-      <div className="flex-1 overflow-y-auto">
-        <nav className="px-3 space-y-1">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        <nav className={`${collapsed ? "px-2" : "px-3"} space-y-1`}>
           {NAV.map(({ to, label, icon: Icon, id }) => (
-            <NavLink key={to} to={to} end data-testid={id}
-              className={({ isActive }) => `relative flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-colors ${isActive ? "bg-[#9333EA]/12 text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
+            <NavLink key={to} to={to} end data-testid={id} title={collapsed ? label : undefined}
+              className={({ isActive }) => `relative flex items-center gap-3 ${collapsed ? "justify-center px-0 py-3" : "px-4 py-2.5"} rounded-lg text-sm transition-colors ${isActive ? "bg-[#9333EA]/12 text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
               {({ isActive }) => (<>
-                {isActive && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r mask-stripe" />}
-                <Icon className={`h-4 w-4 ${isActive ? "text-[#A855F7]" : ""}`} />{label}
+                {isActive && !collapsed && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r mask-stripe" />}
+                <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[#A855F7]" : ""}`} />{!collapsed && label}
               </>)}
             </NavLink>
           ))}
         </nav>
-        <div className="px-3 mt-8" data-testid="sidebar-projects">
-          <div className="flex items-center justify-between px-4 mb-2">
-            <p className="font-mono text-[9px] tracking-[0.25em] text-[#475569]">MEUS PROJETOS</p>
-            {user?.role === "master" && (
-              <Link to="/projetos?novo=1" data-testid="sidebar-new-project" title="Novo projeto" className="p-1 rounded text-[#64748B] hover:text-white hover:bg-[#161922]"><Plus className="h-3.5 w-3.5" /></Link>
-            )}
-          </div>
+        <div className={`${collapsed ? "px-2" : "px-3"} mt-8`} data-testid="sidebar-projects">
+          {!collapsed && (
+            <div className="flex items-center justify-between px-4 mb-2">
+              <p className="font-mono text-[9px] tracking-[0.25em] text-[#475569]">MEUS PROJETOS</p>
+              {user?.role === "master" && (
+                <Link to="/projetos?novo=1" data-testid="sidebar-new-project" title="Novo projeto" className="p-1 rounded text-[#64748B] hover:text-white hover:bg-[#161922]"><Plus className="h-3.5 w-3.5" /></Link>
+              )}
+            </div>
+          )}
           <div className="space-y-0.5">
             {projects.map((p) => (
-              <NavLink key={p.id} to={`/projetos/${p.slug}`} data-testid={`sidebar-project-${p.slug}`}
-                className={({ isActive }) => `flex items-center gap-3 px-4 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-[#161922] text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
+              <NavLink key={p.id} to={`/projetos/${p.slug}`} data-testid={`sidebar-project-${p.slug}`} title={collapsed ? p.name : undefined}
+                className={({ isActive }) => `flex items-center gap-3 ${collapsed ? "justify-center px-0 py-2.5" : "px-4 py-2"} rounded-lg text-sm transition-colors ${isActive ? "bg-[#161922] text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
                 <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p.color, boxShadow: `0 0 10px ${p.color}` }} />
-                <span className="truncate">{p.name}</span>
+                {!collapsed && <span className="truncate">{p.name}</span>}
               </NavLink>
             ))}
-            {projects.length === 0 && <p className="px-4 py-2 text-xs text-[#475569]">Nenhum projeto liberado.</p>}
+            {projects.length === 0 && !collapsed && <p className="px-4 py-2 text-xs text-[#475569]">Nenhum projeto liberado.</p>}
           </div>
         </div>
       </div>
-      <div className="m-3 p-4 rounded-xl border border-[#1D212E] bg-[#0F1117]">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-[#9333EA]/20 grid place-items-center font-display font-bold text-[#C4B5FD]">{user?.name?.[0]}</div>
-          <div className="min-w-0 flex-1">
-            <p data-testid="sidebar-user-name" className="text-sm text-white truncate">{user?.name}</p>
-            <p className="font-mono text-[10px] tracking-widest text-[#10B981] uppercase">{user?.role}</p>
-          </div>
+      <div className={collapsed ? "m-2" : "m-3"}>
+        <div className={`${collapsed ? "p-2 flex-col gap-2" : "p-4"} rounded-xl border border-[#1D212E] bg-[#0F1117] flex items-center gap-3`}>
+          <div className="h-9 w-9 rounded-full bg-[#9333EA]/20 grid place-items-center font-display font-bold text-[#C4B5FD] shrink-0">{user?.name?.[0]}</div>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <p data-testid="sidebar-user-name" className="text-sm text-white truncate">{user?.name}</p>
+              <p className="font-mono text-[10px] tracking-widest text-[#10B981] uppercase">{user?.role}</p>
+            </div>
+          )}
           <button onClick={logout} data-testid="logout-button" title="Sair" className="p-2 rounded-lg text-[#64748B] hover:text-[#EF4444] hover:bg-[#161922] transition-colors">
             <LogOut className="h-4 w-4" />
           </button>
@@ -82,6 +95,8 @@ const MobileNav = () => {
 export const Layout = () => {
   const { pathname } = useLocation();
   const { projects } = useProjects();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("donas_sidebar_collapsed") === "1");
+  const toggle = () => setCollapsed((c) => { const n = !c; localStorage.setItem("donas_sidebar_collapsed", n ? "1" : "0"); return n; });
   let crumbs = [NAV.find((n) => n.to === pathname)?.label || "Dashboard"];
   if (pathname.startsWith("/projetos/")) {
     const slug = decodeURIComponent(pathname.split("/")[2] || "");
@@ -89,7 +104,7 @@ export const Layout = () => {
   }
   return (
     <div className="flex min-h-screen bg-[#08090D] text-[#F8FAFC]">
-      <Sidebar />
+      <Sidebar collapsed={collapsed} onToggle={toggle} />
       <div className="flex-1 min-w-0">
         <MobileNav />
         <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-6 lg:px-10 h-16 border-b border-[#1D212E] bg-[#08090D]/80 backdrop-blur-xl">
