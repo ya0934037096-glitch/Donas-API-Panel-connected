@@ -10,8 +10,10 @@ Blocked IPs get 403 {"blocked": true, "action": "kick"} on every ingest call.
 
 Panel (auth): live summary, visitors, clicks, data, blocked IPs CRUD.
 """
+import hashlib
 import ipaddress
 import re
+import string
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Literal, Optional
@@ -116,14 +118,44 @@ def _state(s: dict, now: datetime) -> str:
     return "away" if s.get("state") == "away" else "online"
 
 
+def short_code(sid: str) -> str:
+    h = hashlib.sha1(sid.encode()).digest()
+    letters, alnum = string.ascii_lowercase, string.ascii_lowercase + string.digits
+    return "".join(letters[b % 26] for b in h[:3]) + "_" + "".join(alnum[b % 36] for b in h[3:7])
+
+
 def _session_out(s: dict, now: datetime) -> dict:
     return {
-        "session_id": s["session_id"], "ip": s.get("ip", ""), "country": s.get("country", ""),
-        "country_code": s.get("country_code", ""), "city": s.get("city", ""), "device": s.get("device", ""),
+        "session_id": s["session_id"], "short_id": s.get("short_id") or short_code(s["session_id"]),
+        "ip": s.get("ip", ""), "country": s.get("country", ""), "country_code": s.get("country_code", ""),
+        "city": s.get("city", ""), "region": s.get("region", ""), "device": s.get("device", ""),
         "os": s.get("os", ""), "browser": s.get("browser", ""), "path": s.get("path", ""),
         "first_seen": s.get("first_seen"), "last_seen": s.get("last_seen"), "visits": s.get("visits", 1),
+        "stage": s.get("stage", "aguardando"), "tags": s.get("tags", []), "note": s.get("note", ""),
+        "clicks": s.get("clicks", 0), "data_count": s.get("data_count", 0), "name": s.get("name", ""),
+        "referrer": s.get("referrer", ""), "language": s.get("language", ""), "screen": s.get("screen", ""),
+        "user_agent": s.get("user_agent", ""), "pages": (s.get("pages") or [])[-30:],
         "blocked": bool(s.get("blocked")), "state": _state(s, now),
     }
+
+
+TAG_RE = re.compile(r"[^A-Za-z0-9 ._-]")
+
+
+def _clean_tags(tags) -> list[str]:
+    out = []
+    for t in (tags or [])[:8]:
+        t = TAG_RE.sub("", str(t)).strip()[:16]
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _clean_stage(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    v = str(v).strip().lower()[:20]
+    return v or None
 
 
 # ---------------- public ingest ----------------
@@ -137,6 +169,23 @@ class SessionIn(BaseModel):
     device: Optional[str] = None
     os: Optional[str] = None
     browser: Optional[str] = None
+    region: Optional[str] = None
+    stage: Optional[str] = None          # ex.: aguardando | concluido | qualquer texto curto
+    tags: Optional[list[str]] = None     # ex.: ["DP"]
+    note: Optional[str] = None
+    referrer: Optional[str] = None
+    language: Optional[str] = None
+    screen: Optional[str] = None
+    name: Optional[str] = None
+
+
+class MarkIn(BaseModel):
+    session_id: str = Field(min_length=4, max_length=80)
+    stage: Optional[str] = None
+    tags: Optional[list[str]] = None
+    add_tags: Optional[list[str]] = None
+    remove_tags: Optional[list[str]] = None
+    note: Optional[str] = None
 
 
 class ClickIn(BaseModel):
@@ -184,9 +233,29 @@ async def track_session(slug: str, body: SessionIn, request: Request):
         s["country"] = _clean(body.country, 60)
     if body.city:
         s["city"] = _clean(body.city, 80)
+    if body.region:
+        s["region"] = _clean(body.region, 120)
+    if _clean_stage(body.stage):
+        s["stage"] = _clean_stage(body.stage)
+    if body.tags is not None:
+        s["tags"] = _clean_tags(body.tags)
+    if body.note is not None:
+        s["note"] = _clean(body.note, 500)
+    for f, n in (("referrer", 300), ("language", 20), ("screen", 20), ("name", 80)):
+        if getattr(body, f):
+            s[f] = _clean(getattr(body, f), n)
+    if request.headers.get("user-agent"):
+        s["user_agent"] = _clean(request.headers.get("user-agent"), 300)
     inc = {"visits": 1} if body.event == "visit" else {}
     update = {"$set": s, "$setOnInsert": {"id": str(uuid.uuid4()), "project_id": pid, "session_id": body.session_id,
-                                          "first_seen": now, "blocked": False}}
+                                          "first_seen": now, "blocked": False,
+                                          "short_id": short_code(body.session_id)}}
+    if "stage" not in s:
+        update["$setOnInsert"]["stage"] = "aguardando"
+    if "tags" not in s:
+        update["$setOnInsert"]["tags"] = []
+    if body.path and body.event != "leave":
+        update["$addToSet"] = {"pages": _clean(body.path, 300)}
     if inc:
         update["$inc"] = inc
     else:
@@ -211,7 +280,8 @@ async def _event(slug: str, kind: str, session_id: str, request: Request, extra:
     }
     await db.track_events.insert_one(doc)
     if sess:
-        await db.visitor_sessions.update_one({"_id": sess["_id"]}, {"$set": {"last_seen": now_iso(), "state": "online"}})
+        await db.visitor_sessions.update_one({"_id": sess["_id"]}, {"$set": {"last_seen": now_iso(), "state": "online"},
+                                                                    "$inc": {"clicks" if kind == "click" else "data_count": 1}})
     return {"ok": True, "blocked": False, "id": doc["id"]}
 
 
@@ -224,6 +294,39 @@ async def track_click(slug: str, body: ClickIn, request: Request):
 @router.post("/track/{slug}/data")
 async def track_data(slug: str, body: DataIn, request: Request):
     return await _event(slug, "data", body.session_id, request, {"path": _clean(body.path, 300), "fields": body.fields})
+
+
+async def _apply_mark(pid: str, body: "MarkIn") -> dict:
+    sess = await db.visitor_sessions.find_one({"project_id": pid, "session_id": body.session_id})
+    if not sess:
+        raise HTTPException(404, "Sessão não encontrada")
+    st = {}
+    if _clean_stage(body.stage):
+        st["stage"] = _clean_stage(body.stage)
+    tags = list(sess.get("tags", []))
+    if body.tags is not None:
+        tags = _clean_tags(body.tags)
+    for t in _clean_tags(body.add_tags):
+        if t not in tags:
+            tags.append(t)
+    rm = set(_clean_tags(body.remove_tags))
+    tags = [t for t in tags if t not in rm][:8]
+    st["tags"] = tags
+    if body.note is not None:
+        st["note"] = _clean(body.note, 500)
+    await db.visitor_sessions.update_one({"_id": sess["_id"]}, {"$set": st})
+    sess.update(st)
+    return _session_out(sess, _now())
+
+
+@router.post("/track/{slug}/mark")
+async def track_mark(slug: str, body: MarkIn, request: Request):
+    p = await _public_project(slug)
+    pid = str(p["_id"])
+    if await _is_blocked(pid, client_ip(request)):
+        return _blocked_response()
+    out = await _apply_mark(pid, body)
+    return {"ok": True, "blocked": False, "stage": out["stage"], "tags": out["tags"]}
 
 
 @router.get("/track/{slug}/status")
@@ -252,9 +355,9 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 document.addEventListener("click",function(e){var t=e.target.closest("a,button,[data-track]")||e.target;var l=(t.getAttribute&&t.getAttribute("data-track"))||(t.innerText||t.value||t.id||t.tagName||"").trim().slice(0,120);send("/click",{element:l});},true);
 document.addEventListener("submit",function(e){var f=e.target,o={};try{new FormData(f).forEach(function(v,k){if(typeof v==="string"&&!/pass|senha|card|cvv/i.test(k))o[k]=v;});}catch(x){}send("/data",{fields:o});},true);
 addEventListener("pagehide",function(){send("/session",{event:"leave"});});
-send("/session",{event:"visit"});
+send("/session",{event:"visit",referrer:document.referrer,language:navigator.language,screen:screen.width+"x"+screen.height});
 setInterval(function(){if(Date.now()-last>%(away)d)setState("away");send("/session",{event:state==="away"?"away":"heartbeat"});},3000);
-window.DonasTrack={data:function(f){send("/data",{fields:f||{}});},click:function(l){send("/click",{element:l||""});}};
+window.DonasTrack={sid:sid,data:function(f){send("/data",{fields:f||{}});},click:function(l){send("/click",{element:l||""});},mark:function(m){send("/mark",m||{});}};
 })();"""
 
 
@@ -295,6 +398,54 @@ async def list_visitors(slug: str, state: Optional[str] = None, user: User = Dep
     if state in ("online", "away", "offline"):
         items = [i for i in items if i["state"] == state]
     return items
+
+
+@router.put("/projects/{slug}/visitors/{session_id}")
+async def update_visitor(slug: str, session_id: str, body: MarkIn, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    body.session_id = session_id
+    out = await _apply_mark(p.id, body)
+    return out
+
+
+@router.get("/projects/{slug}/visitors/{session_id}/events")
+async def visitor_events(slug: str, session_id: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    docs = await db.track_events.find({"project_id": p.id, "session_id": session_id}).sort("at", -1).to_list(200)
+    return [_event_out(d) for d in docs]
+
+
+@router.get("/projects/{slug}/feed")
+async def visitor_feed(slug: str, limit: int = 200, user: User = Depends(get_current_user)):
+    """Full visitor list for the live feed, with per-visitor click/data counts and latest events."""
+    p = await get_project_or_404(slug, user)
+    now = _now()
+    docs = await db.visitor_sessions.find({"project_id": p.id}, {"_id": 0}).sort("first_seen", -1).to_list(min(limit, MAX_LIST))
+    sids = [d["session_id"] for d in docs]
+    counts: dict = {}
+    async for row in db.track_events.aggregate([
+        {"$match": {"project_id": p.id, "session_id": {"$in": sids}}},
+        {"$group": {"_id": {"s": "$session_id", "t": "$type"}, "n": {"$sum": 1}}},
+    ]):
+        counts.setdefault(row["_id"]["s"], {})[row["_id"]["t"]] = row["n"]
+    out = []
+    for d in docs:
+        o = _session_out(d, now)
+        c = counts.get(d["session_id"], {})
+        o["clicks"] = c.get("click", 0)
+        o["data"] = c.get("data", 0)
+        out.append(o)
+    return out
+
+
+@router.get("/projects/{slug}/visitors/{session_id}")
+async def visitor_detail(slug: str, session_id: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    s = await db.visitor_sessions.find_one({"project_id": p.id, "session_id": session_id}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Visitante não encontrado")
+    events = await db.track_events.find({"project_id": p.id, "session_id": session_id}).sort("at", -1).to_list(100)
+    return {**_session_out(s, _now()), "events": [_event_out(e) for e in events]}
 
 
 def _event_out(d: dict) -> dict:
