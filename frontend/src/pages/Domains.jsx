@@ -1,36 +1,17 @@
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Search, Lock, LockOpen } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, IMAGES } from "@/lib/api";
 import { DomainDialog } from "@/components/DomainDialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-
-const TAG = { PDAX: "#8B5CF6", BLING: "#EC4899", Ambos: "#06B6D4" };
-
-const Row = ({ d, onEdit, onDelete }) => (
-  <tr data-testid={`domain-row-${d.name}`} className="border-t border-[#1D212E] hover:bg-[#161922]/60 transition-colors">
-    <td className="py-4 px-5">
-      <p className="font-mono text-sm text-white">{d.name}</p>
-      {d.notes && <p className="text-xs text-[#64748B] mt-0.5">{d.notes}</p>}
-    </td>
-    <td className="px-5 text-sm text-[#CBD5E1]">{d.environment}</td>
-    <td className="px-5"><span className="font-mono text-[10px] tracking-widest px-2 py-1 rounded" style={{ color: TAG[d.integration], background: `${TAG[d.integration]}18` }}>{d.integration}</span></td>
-    <td className="px-5">{d.ssl ? <Lock className="h-4 w-4 text-[#10B981]" /> : <LockOpen className="h-4 w-4 text-[#F59E0B]" />}</td>
-    <td className="px-5">
-      <span className={`inline-flex items-center gap-1.5 text-xs ${d.active ? "text-[#6EE7B7]" : "text-[#64748B]"}`}>
-        <span className={`h-1.5 w-1.5 rounded-full ${d.active ? "bg-[#10B981]" : "bg-[#475569]"}`} />{d.active ? "Ativo" : "Inativo"}
-      </span>
-    </td>
-    <td className="px-5 text-right whitespace-nowrap">
-      <button onClick={() => onEdit(d)} data-testid={`edit-domain-${d.name}`} className="p-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#1D212E]"><Pencil className="h-4 w-4" /></button>
-      <button onClick={() => onDelete(d)} data-testid={`delete-domain-${d.name}`} className="p-2 rounded-lg text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#1D212E]"><Trash2 className="h-4 w-4" /></button>
-    </td>
-  </tr>
-);
+import { DomainTable } from "@/components/DomainTable";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useProjects } from "@/context/ProjectsContext";
 
 export default function Domains() {
+  const { projects, reload: reloadProjects } = useProjects();
   const [items, setItems] = useState([]);
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
   const [dialog, setDialog] = useState({ open: false, item: null });
   const [toDelete, setToDelete] = useState(null);
 
@@ -43,7 +24,7 @@ export default function Domains() {
       else await api.post("/domains", payload);
       toast.success(dialog.item ? "Domínio atualizado" : "Domínio cadastrado");
       setDialog({ open: false, item: null });
-      load();
+      load(); reloadProjects();
     } catch (e) { toast.error(errMsg(e)); }
   };
 
@@ -51,12 +32,13 @@ export default function Domains() {
     try {
       await api.delete(`/domains/${toDelete.id}`);
       toast.success("Domínio removido");
-      load();
+      load(); reloadProjects();
     } catch (e) { toast.error(errMsg(e)); }
     setToDelete(null);
   };
 
-  const filtered = items.filter((d) => d.name.includes(q.toLowerCase()));
+  const filtered = items.filter((d) => d.name.includes(q.toLowerCase().trim()) && (filter === "all" || (filter === "none" ? d.project_ids.length === 0 : d.project_ids.includes(filter))));
+  const chip = (active) => `px-3 py-1.5 rounded-lg text-xs font-mono tracking-wider border transition ${active ? "text-white border-[#A855F7]/60 bg-[#9333EA]/15" : "text-[#64748B] border-[#262B3D] hover:text-white"}`;
 
   return (
     <div className="space-y-8">
@@ -77,43 +59,29 @@ export default function Domains() {
       </section>
 
       <div className="panel overflow-hidden rise" style={{ animationDelay: "120ms" }}>
-        <div className="p-4 border-b border-[#1D212E]">
-          <div className="relative max-w-xs">
+        <div className="p-4 border-b border-[#1D212E] flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B]" />
             <input data-testid="domain-search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar domínio..."
               className="w-full h-10 pl-10 pr-3 rounded-lg bg-[#08090D] border border-[#262B3D] text-sm outline-none focus:border-[#A855F7]" />
           </div>
+          <div className="flex flex-wrap gap-2" data-testid="domain-project-filter">
+            <button onClick={() => setFilter("all")} data-testid="filter-all" className={chip(filter === "all")}>Todos</button>
+            {projects.map((p) => (
+              <button key={p.id} onClick={() => setFilter(p.id)} data-testid={`filter-${p.slug}`} className={chip(filter === p.id)}>
+                <span className="inline-block h-2 w-2 rounded-full mr-1.5" style={{ background: p.color }} />{p.name}
+              </button>
+            ))}
+            <button onClick={() => setFilter("none")} data-testid="filter-none" className={chip(filter === "none")}>Sem projeto</button>
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full" data-testid="domains-table">
-            <thead>
-              <tr className="text-left font-mono text-[10px] tracking-[0.2em] text-[#64748B] uppercase">
-                <th className="py-3 px-5 font-normal">Domínio</th><th className="px-5 font-normal">Ambiente</th><th className="px-5 font-normal">Integração</th>
-                <th className="px-5 font-normal">SSL</th><th className="px-5 font-normal">Status</th><th className="px-5" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((d) => <Row key={d.id} d={d} onEdit={(item) => setDialog({ open: true, item })} onDelete={setToDelete} />)}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <p data-testid="domains-empty" className="p-10 text-center text-sm text-[#64748B]">Nenhum domínio encontrado.</p>}
-        </div>
+        <DomainTable items={filtered} projects={projects} onEdit={(item) => setDialog({ open: true, item })} onDelete={setToDelete} />
       </div>
 
-      <DomainDialog open={dialog.open} initial={dialog.item} onOpenChange={(open) => setDialog((s) => ({ ...s, open }))} onSave={save} />
-
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
-        <AlertDialogContent className="bg-[#0F1117] border-[#262B3D]" data-testid="delete-confirm-dialog">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">Remover domínio?</AlertDialogTitle>
-            <AlertDialogDescription><span className="font-mono text-white">{toDelete?.name}</span> será removido permanentemente.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="delete-cancel-btn">Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={remove} data-testid="delete-confirm-btn" className="bg-[#EF4444] hover:bg-[#DC2626] text-white">Remover</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DomainDialog open={dialog.open} initial={dialog.item} projects={projects} onOpenChange={(open) => setDialog((s) => ({ ...s, open }))} onSave={save} />
+      <ConfirmDialog open={!!toDelete} onCancel={() => setToDelete(null)} onConfirm={remove} title="Remover domínio?">
+        <span className="font-mono text-white">{toDelete?.name}</span> será removido permanentemente.
+      </ConfirmDialog>
     </div>
   );
 }

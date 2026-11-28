@@ -27,10 +27,9 @@ const PanelSettings = ({ isMaster }) => {
     <div className="panel p-7 space-y-6 max-w-2xl">
       <Field label="Nome do painel"><Input data-testid="settings-panel-name" disabled={!isMaster} value={s.panel_name} onChange={(e) => set("panel_name")(e.target.value)} className="bg-[#08090D]" /></Field>
       <Field label="Fuso horário"><Input data-testid="settings-timezone" disabled={!isMaster} value={s.timezone} onChange={(e) => set("timezone")(e.target.value)} className="bg-[#08090D] font-mono" /></Field>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Webhook PDAX"><Input data-testid="settings-pdax-webhook" disabled={!isMaster} value={s.pdax_webhook} onChange={(e) => set("pdax_webhook")(e.target.value)} placeholder="https://..." className="bg-[#08090D] font-mono" /></Field>
-        <Field label="Webhook BLING"><Input data-testid="settings-bling-webhook" disabled={!isMaster} value={s.bling_webhook} onChange={(e) => set("bling_webhook")(e.target.value)} placeholder="https://..." className="bg-[#08090D] font-mono" /></Field>
-      </div>
+      <p data-testid="settings-webhooks-moved" className="text-xs text-[#64748B] rounded-lg border border-[#1D212E] bg-[#08090D] px-4 py-3">
+        Webhooks, tokens e chaves agora ficam dentro de cada projeto, na aba <span className="text-[#C4B5FD]">Credenciais</span>.
+      </p>
       <div className="flex flex-wrap gap-8">
         <label className="flex items-center gap-3 text-sm"><Switch data-testid="settings-notifications" disabled={!isMaster} checked={s.notifications} onCheckedChange={set("notifications")} /> Notificações</label>
         <label className="flex items-center gap-3 text-sm"><Switch data-testid="settings-compact" disabled={!isMaster} checked={s.compact} onCheckedChange={set("compact")} /> Modo compacto</label>

@@ -101,3 +101,34 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "Donas API Panel (pt-BR). Make the panel generic: a hub of projects (PDAX, BLING, more later). Build the PDAX project panel first as the template for every project."
+
+backend:
+  - task: "Projects CRUD + access per operator + credentials + activity log + domains linked to projects"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "New /api/projects, /api/projects/{slug}/credentials(+reveal), /api/activity, /api/domains?project=; domains now use project_ids (legacy integration migrated)."
+
+frontend:
+  - task: "Projects hub, project panel (tabs), sidebar project list, domain dialog with projects"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/pages/ProjectDetail.jsx, Projects.jsx, Dashboard.jsx, Domains.jsx, components/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Implemented"
+
+agent_communication:
+    - agent: "main"
+      message: "Test projects hub feature end to end."

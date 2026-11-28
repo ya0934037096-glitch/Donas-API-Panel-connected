@@ -1,33 +1,56 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { LayoutDashboard, Globe, Settings, LogOut, Activity } from "lucide-react";
+import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
+import { LayoutDashboard, Globe, Settings, LogOut, Activity, FolderKanban, Plus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useProjects } from "@/context/ProjectsContext";
 import { IMAGES } from "@/lib/api";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, id: "nav-dashboard" },
+  { to: "/projetos", label: "Projetos", icon: FolderKanban, id: "nav-projects" },
   { to: "/dominios", label: "Domínios", icon: Globe, id: "nav-domains" },
   { to: "/configuracoes", label: "Configurações", icon: Settings, id: "nav-settings" },
 ];
 
 const Sidebar = () => {
   const { user, logout } = useAuth();
+  const { projects } = useProjects();
   return (
     <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-[#1D212E] bg-[#0B0C11] h-screen sticky top-0">
       <div className="px-5 pt-6 pb-7">
         <img src={IMAGES.logo} alt="Donnas" data-testid="sidebar-logo" className="h-20 w-auto object-contain -ml-3 -my-2" />
         <p className="font-mono text-[9px] tracking-[0.22em] text-[#A855F7] mt-1">API PANEL CONNECTED</p>
       </div>
-      <nav className="px-3 space-y-1 flex-1">
-        {NAV.map(({ to, label, icon: Icon, id }) => (
-          <NavLink key={to} to={to} end data-testid={id}
-            className={({ isActive }) => `relative flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-colors ${isActive ? "bg-[#9333EA]/12 text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
-            {({ isActive }) => (<>
-              {isActive && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r mask-stripe" />}
-              <Icon className={`h-4 w-4 ${isActive ? "text-[#A855F7]" : ""}`} />{label}
-            </>)}
-          </NavLink>
-        ))}
-      </nav>
+      <div className="flex-1 overflow-y-auto">
+        <nav className="px-3 space-y-1">
+          {NAV.map(({ to, label, icon: Icon, id }) => (
+            <NavLink key={to} to={to} end data-testid={id}
+              className={({ isActive }) => `relative flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-colors ${isActive ? "bg-[#9333EA]/12 text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
+              {({ isActive }) => (<>
+                {isActive && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r mask-stripe" />}
+                <Icon className={`h-4 w-4 ${isActive ? "text-[#A855F7]" : ""}`} />{label}
+              </>)}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="px-3 mt-8" data-testid="sidebar-projects">
+          <div className="flex items-center justify-between px-4 mb-2">
+            <p className="font-mono text-[9px] tracking-[0.25em] text-[#475569]">MEUS PROJETOS</p>
+            {user?.role === "master" && (
+              <Link to="/projetos?novo=1" data-testid="sidebar-new-project" title="Novo projeto" className="p-1 rounded text-[#64748B] hover:text-white hover:bg-[#161922]"><Plus className="h-3.5 w-3.5" /></Link>
+            )}
+          </div>
+          <div className="space-y-0.5">
+            {projects.map((p) => (
+              <NavLink key={p.id} to={`/projetos/${p.slug}`} data-testid={`sidebar-project-${p.slug}`}
+                className={({ isActive }) => `flex items-center gap-3 px-4 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-[#161922] text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p.color, boxShadow: `0 0 10px ${p.color}` }} />
+                <span className="truncate">{p.name}</span>
+              </NavLink>
+            ))}
+            {projects.length === 0 && <p className="px-4 py-2 text-xs text-[#475569]">Nenhum projeto liberado.</p>}
+          </div>
+        </div>
+      </div>
       <div className="m-3 p-4 rounded-xl border border-[#1D212E] bg-[#0F1117]">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-full bg-[#9333EA]/20 grid place-items-center font-display font-bold text-[#C4B5FD]">{user?.name?.[0]}</div>
@@ -49,7 +72,7 @@ const MobileNav = () => {
   return (
     <nav className="md:hidden flex gap-1 p-2 border-b border-[#1D212E] bg-[#0B0C11] overflow-x-auto">
       {NAV.map(({ to, label, id }) => (
-        <NavLink key={to} to={to} end data-testid={`m-${id}`} className={({ isActive }) => `px-3 py-2 rounded-lg text-sm whitespace-nowrap ${isActive ? "bg-[#9333EA]/20 text-white" : "text-[#94A3B8]"}`}>{label}</NavLink>
+        <NavLink key={to} to={to} end={to === "/"} data-testid={`m-${id}`} className={({ isActive }) => `px-3 py-2 rounded-lg text-sm whitespace-nowrap ${isActive ? "bg-[#9333EA]/20 text-white" : "text-[#94A3B8]"}`}>{label}</NavLink>
       ))}
       <button onClick={logout} data-testid="m-logout-button" className="ml-auto px-3 py-2 text-[#94A3B8] hover:text-[#EF4444]"><LogOut className="h-4 w-4" /></button>
     </nav>
@@ -58,15 +81,23 @@ const MobileNav = () => {
 
 export const Layout = () => {
   const { pathname } = useLocation();
-  const title = NAV.find((n) => n.to === pathname)?.label || "Dashboard";
+  const { projects } = useProjects();
+  let crumbs = [NAV.find((n) => n.to === pathname)?.label || "Dashboard"];
+  if (pathname.startsWith("/projetos/")) {
+    const slug = decodeURIComponent(pathname.split("/")[2] || "");
+    crumbs = ["Projetos", projects.find((p) => p.slug === slug)?.name || slug];
+  }
   return (
     <div className="flex min-h-screen bg-[#08090D] text-[#F8FAFC]">
       <Sidebar />
       <div className="flex-1 min-w-0">
         <MobileNav />
-        <header className="sticky top-0 z-20 flex items-center justify-between px-6 lg:px-10 h-16 border-b border-[#1D212E] bg-[#08090D]/80 backdrop-blur-xl">
-          <p className="font-mono text-[11px] tracking-[0.25em] text-[#64748B]">DONAS / <span className="text-[#F8FAFC]" data-testid="breadcrumb-current">{title.toUpperCase()}</span></p>
-          <div data-testid="system-status" className="flex items-center gap-2 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1.5">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-6 lg:px-10 h-16 border-b border-[#1D212E] bg-[#08090D]/80 backdrop-blur-xl">
+          <p className="font-mono text-[11px] tracking-[0.25em] text-[#64748B] truncate">
+            DONAS / {crumbs.slice(0, -1).map((c) => <span key={c}>{c.toUpperCase()} / </span>)}
+            <span className="text-[#F8FAFC]" data-testid="breadcrumb-current">{crumbs[crumbs.length - 1].toUpperCase()}</span>
+          </p>
+          <div data-testid="system-status" className="hidden sm:flex items-center gap-2 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1.5 shrink-0">
             <span className="live-dot h-2 w-2 rounded-full bg-[#10B981]" />
             <span className="text-xs text-[#6EE7B7]">Sistemas conectados</span>
             <Activity className="h-3.5 w-3.5 text-[#10B981]" />

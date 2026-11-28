@@ -1,4 +1,6 @@
 import asyncio
+import unicodedata
+import uuid
 import os
 import logging
 from contextlib import suppress
@@ -31,7 +33,9 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("email", ASCENDING)], name="email", unique=True, sparse=True),
         IndexModel([("username", ASCENDING)], name="username", unique=True),
     ],
-    "domains": [IndexModel([("name", ASCENDING)], name="name", unique=True)],
+    "domains": [IndexModel([("name", ASCENDING)], name="name", unique=True), IndexModel([("project_ids", ASCENDING)], name="project_ids")],
+    "projects": [IndexModel([("slug", ASCENDING)], name="slug", unique=True)],
+    "activity": [IndexModel([("at", ASCENDING)], name="at"), IndexModel([("project_ids", ASCENDING)], name="project_ids")],
 }
 
 
@@ -79,7 +83,7 @@ class UserOut(BaseModel):
 class DomainIn(BaseModel):
     name: str = Field(min_length=3, max_length=253)
     environment: Literal["Produção", "Homologação"] = "Produção"
-    integration: Literal["PDAX", "BLING", "Ambos"] = "Ambos"
+    project_ids: list[str] = []
     ssl: bool = True
     active: bool = True
     notes: str = ""
@@ -96,6 +100,77 @@ class DomainIn(BaseModel):
 class Domain(BaseDocument, DomainIn):
     created_at: str = ""
     updated_at: str = ""
+
+
+HEX = r"^#[0-9a-fA-F]{6}$"
+
+
+class Credential(BaseModel):
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    label: str
+    kind: str = "Token"
+    value: str = ""
+    updated_at: str = ""
+
+
+class CredentialIn(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    kind: Literal["URL", "Token", "Webhook", "Chave", "Senha", "Outro"] = "Token"
+    value: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def strip_label(cls, v):
+        return str(v).strip()
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=2, max_length=40)
+    tagline: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=2000)
+    color: str = Field(default="#8B5CF6", pattern=HEX)
+    image: str = Field(default="", max_length=1000)
+    status: Literal["Ativo", "Em desenvolvimento", "Pausado"] = "Ativo"
+    member_ids: list[str] = []
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, v):
+        return str(v).strip()
+
+
+class Project(BaseDocument, ProjectIn):
+    slug: str = ""
+    credentials: list[Credential] = []
+    created_at: str = ""
+    updated_at: str = ""
+
+
+class ProjectOut(ProjectIn):
+    id: str
+    slug: str
+    credentials_count: int = 0
+    domains_count: int = 0
+    domains_active: int = 0
+    created_at: str = ""
+    updated_at: str = ""
+
+
+class CredentialOut(BaseModel):
+    id: str
+    label: str
+    kind: str
+    masked: str
+    updated_at: str = ""
+
+
+class Activity(BaseDocument):
+    project_ids: list[str] = []
+    project_names: list[str] = []
+    user_name: str = ""
+    kind: str = "info"
+    message: str = ""
+    at: str = ""
 
 
 class SettingsIn(BaseModel):
@@ -184,48 +259,251 @@ async def list_users(_: User = Depends(get_current_user)):
     return [user_out(User.from_mongo(d)) for d in docs]
 
 
+# ---------- helpers: projects / access / activity ----------
+def slugify(name: str) -> str:
+    s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-") or "projeto"
+
+
+def can_access(user: User, project: Project) -> bool:
+    return user.role == "master" or (user.id in project.member_ids)
+
+
+async def accessible_projects(user: User) -> list[Project]:
+    q = {} if user.role == "master" else {"member_ids": user.id}
+    docs = await db.projects.find(q).sort("created_at", 1).to_list(500)
+    return [Project.from_mongo(d) for d in docs]
+
+
+async def get_project_or_404(slug: str, user: User) -> Project:
+    doc = await db.projects.find_one({"slug": slug})
+    if not doc and ObjectId.is_valid(slug):
+        doc = await db.projects.find_one({"_id": ObjectId(slug)})
+    p = Project.from_mongo(doc)
+    if not p or not can_access(user, p):
+        raise HTTPException(404, "Projeto não encontrado")
+    return p
+
+
+def mask(v: str) -> str:
+    if len(v) <= 8:
+        return "•" * len(v)
+    return f"{v[:4]}{'•' * 8}{v[-4:]}"
+
+
+async def log(user: User, message: str, project_ids: list[str] | None = None, kind: str = "info"):
+    ids = project_ids or []
+    names = []
+    if ids:
+        docs = await db.projects.find({"_id": {"$in": [ObjectId(i) for i in ids if ObjectId.is_valid(i)]}}).to_list(100)
+        names = [d["name"] for d in docs]
+    a = Activity(project_ids=ids, project_names=names, user_name=user.name, kind=kind, message=message, at=now_iso())
+    await db.activity.insert_one(a.to_mongo())
+
+
+async def project_out(p: Project) -> ProjectOut:
+    total = await db.domains.count_documents({"project_ids": p.id})
+    active = await db.domains.count_documents({"project_ids": p.id, "active": True})
+    return ProjectOut(**p.model_dump(exclude={"credentials"}), credentials_count=len(p.credentials),
+                      domains_count=total, domains_active=active)
+
+
+async def validate_members(ids: list[str]) -> list[str]:
+    clean = list(dict.fromkeys(i for i in ids if ObjectId.is_valid(i)))
+    if not clean:
+        return []
+    docs = await db.users.find({"_id": {"$in": [ObjectId(i) for i in clean]}, "role": "operador"}).to_list(500)
+    return [str(d["_id"]) for d in docs]
+
+
+async def validate_domain_projects(ids: list[str], user: User) -> list[str]:
+    allowed = {p.id for p in await accessible_projects(user)}
+    clean = list(dict.fromkeys(ids))
+    bad = [i for i in clean if i not in allowed]
+    if bad:
+        raise HTTPException(400, "Projeto inválido ou sem permissão")
+    return clean
+
+
+def domain_scope(user: User, allowed_ids: list[str]) -> dict:
+    if user.role == "master":
+        return {}
+    return {"$or": [{"project_ids": {"$size": 0}}, {"project_ids": {"$in": allowed_ids}}]}
+
+
+# ---------- projects ----------
+@api.get("/projects", response_model=list[ProjectOut])
+async def list_projects(user: User = Depends(get_current_user)):
+    return [await project_out(p) for p in await accessible_projects(user)]
+
+
+@api.post("/projects", response_model=ProjectOut)
+async def create_project(body: ProjectIn, user: User = Depends(require_master)):
+    base = slugify(body.name)
+    if await db.projects.find_one({"$or": [{"slug": base}, {"name": {"$regex": f"^{re.escape(body.name)}$", "$options": "i"}}]}):
+        raise HTTPException(409, "Já existe um projeto com esse nome")
+    p = Project(**{**body.model_dump(), "member_ids": await validate_members(body.member_ids)},
+                slug=base, created_at=now_iso(), updated_at=now_iso())
+    res = await db.projects.insert_one(p.to_mongo())
+    p.id = str(res.inserted_id)
+    await log(user, f"Projeto {p.name} criado", [p.id], "project")
+    return await project_out(p)
+
+
+@api.get("/projects/{slug}", response_model=ProjectOut)
+async def get_project(slug: str, user: User = Depends(get_current_user)):
+    return await project_out(await get_project_or_404(slug, user))
+
+
+@api.put("/projects/{slug}", response_model=ProjectOut)
+async def update_project(slug: str, body: ProjectIn, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    clash = await db.projects.find_one({"name": {"$regex": f"^{re.escape(body.name)}$", "$options": "i"}, "_id": {"$ne": ObjectId(p.id)}})
+    if clash:
+        raise HTTPException(409, "Já existe um projeto com esse nome")
+    data = {**body.model_dump(), "member_ids": await validate_members(body.member_ids), "updated_at": now_iso()}
+    doc = await db.projects.find_one_and_update({"_id": ObjectId(p.id)}, {"$set": data}, return_document=True)
+    await log(user, f"Projeto {body.name} atualizado", [p.id], "project")
+    return await project_out(Project.from_mongo(doc))
+
+
+@api.delete("/projects/{slug}")
+async def delete_project(slug: str, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    await db.projects.delete_one({"_id": ObjectId(p.id)})
+    await db.domains.update_many({"project_ids": p.id}, {"$pull": {"project_ids": p.id}})
+    await log(user, f"Projeto {p.name} removido", [], "delete")
+    return {"ok": True}
+
+
+# ---------- credentials ----------
+@api.get("/projects/{slug}/credentials", response_model=list[CredentialOut])
+async def list_credentials(slug: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    return [CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value), updated_at=c.updated_at) for c in p.credentials]
+
+
+@api.get("/projects/{slug}/credentials/{cid}/reveal")
+async def reveal_credential(slug: str, cid: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    c = next((c for c in p.credentials if c.id == cid), None)
+    if not c:
+        raise HTTPException(404, "Credencial não encontrada")
+    await log(user, f"Credencial \"{c.label}\" visualizada", [p.id], "secret")
+    return {"value": c.value}
+
+
+@api.post("/projects/{slug}/credentials", response_model=CredentialOut)
+async def add_credential(slug: str, body: CredentialIn, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    c = Credential(**body.model_dump(), updated_at=now_iso())
+    await db.projects.update_one({"_id": ObjectId(p.id)}, {"$push": {"credentials": c.model_dump()}})
+    await log(user, f"Credencial \"{c.label}\" adicionada", [p.id], "secret")
+    return CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value), updated_at=c.updated_at)
+
+
+@api.put("/projects/{slug}/credentials/{cid}", response_model=CredentialOut)
+async def update_credential(slug: str, cid: str, body: CredentialIn, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    ts = now_iso()
+    res = await db.projects.update_one(
+        {"_id": ObjectId(p.id), "credentials.id": cid},
+        {"$set": {"credentials.$.label": body.label, "credentials.$.kind": body.kind,
+                  "credentials.$.value": body.value, "credentials.$.updated_at": ts}})
+    if not res.matched_count:
+        raise HTTPException(404, "Credencial não encontrada")
+    await log(user, f"Credencial \"{body.label}\" atualizada", [p.id], "secret")
+    return CredentialOut(id=cid, label=body.label, kind=body.kind, masked=mask(body.value), updated_at=ts)
+
+
+@api.delete("/projects/{slug}/credentials/{cid}")
+async def delete_credential(slug: str, cid: str, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    c = next((c for c in p.credentials if c.id == cid), None)
+    if not c:
+        raise HTTPException(404, "Credencial não encontrada")
+    await db.projects.update_one({"_id": ObjectId(p.id)}, {"$pull": {"credentials": {"id": cid}}})
+    await log(user, f"Credencial \"{c.label}\" removida", [p.id], "delete")
+    return {"ok": True}
+
+
+# ---------- activity ----------
+@api.get("/activity", response_model=list[Activity])
+async def list_activity(project: Optional[str] = None, limit: int = 20, user: User = Depends(get_current_user)):
+    limit = max(1, min(limit, 100))
+    if project:
+        p = await get_project_or_404(project, user)
+        q = {"project_ids": p.id}
+    elif user.role == "master":
+        q = {}
+    else:
+        ids = [p.id for p in await accessible_projects(user)]
+        q = {"$or": [{"project_ids": {"$size": 0}}, {"project_ids": {"$in": ids}}]}
+    docs = await db.activity.find(q).sort("at", -1).to_list(limit)
+    return [Activity.from_mongo(d) for d in docs]
+
+
+# ---------- domains ----------
 @api.get("/domains", response_model=list[Domain])
-async def list_domains(_: User = Depends(get_current_user)):
-    docs = await db.domains.find().sort("created_at", -1).to_list(500)
+async def list_domains(project: Optional[str] = None, user: User = Depends(get_current_user)):
+    allowed = [p.id for p in await accessible_projects(user)]
+    q = domain_scope(user, allowed)
+    if project:
+        p = await get_project_or_404(project, user)
+        q = {"project_ids": p.id}
+    docs = await db.domains.find(q).sort("created_at", -1).to_list(500)
     return [Domain.from_mongo(d) for d in docs]
 
 
-@api.post("/domains", response_model=Domain)
-async def create_domain(body: DomainIn, _: User = Depends(get_current_user)):
-    name = body.name.strip().lower()
-    if await db.domains.find_one({"name": name}):
-        raise HTTPException(409, "Domínio já cadastrado")
-    d = Domain(**{**body.model_dump(), "name": name}, created_at=now_iso(), updated_at=now_iso())
-    res = await db.domains.insert_one(d.to_mongo())
-    d.id = str(res.inserted_id)
-    return d
-
-
-@api.put("/domains/{domain_id}", response_model=Domain)
-async def update_domain(domain_id: str, body: DomainIn, _: User = Depends(get_current_user)):
-    name = body.name.strip().lower()
+async def find_scoped_domain(domain_id: str, user: User) -> Domain:
     if not ObjectId.is_valid(domain_id):
         raise HTTPException(404, "Domínio não encontrado")
-    clash = await db.domains.find_one({"name": name, "_id": {"$ne": ObjectId(domain_id)}})
-    if clash:
-        raise HTTPException(409, "Domínio já cadastrado")
-    doc = await db.domains.find_one_and_update(
-        {"_id": ObjectId(domain_id)},
-        {"$set": {**body.model_dump(), "name": name, "updated_at": now_iso()}},
-        return_document=True,
-    )
+    allowed = [p.id for p in await accessible_projects(user)]
+    doc = await db.domains.find_one({"_id": ObjectId(domain_id), **domain_scope(user, allowed)})
     if not doc:
         raise HTTPException(404, "Domínio não encontrado")
     return Domain.from_mongo(doc)
 
 
+@api.post("/domains", response_model=Domain)
+async def create_domain(body: DomainIn, user: User = Depends(get_current_user)):
+    name = body.name.strip().lower()
+    pids = await validate_domain_projects(body.project_ids, user)
+    if await db.domains.find_one({"name": name}):
+        raise HTTPException(409, "Domínio já cadastrado")
+    d = Domain(**{**body.model_dump(), "name": name, "project_ids": pids}, created_at=now_iso(), updated_at=now_iso())
+    res = await db.domains.insert_one(d.to_mongo())
+    d.id = str(res.inserted_id)
+    await log(user, f"Domínio {name} cadastrado", pids, "domain")
+    return d
+
+
+@api.put("/domains/{domain_id}", response_model=Domain)
+async def update_domain(domain_id: str, body: DomainIn, user: User = Depends(get_current_user)):
+    name = body.name.strip().lower()
+    current = await find_scoped_domain(domain_id, user)
+    pids = await validate_domain_projects(body.project_ids, user)
+    if user.role != "master":
+        # keep links to projects the operator cannot see
+        allowed = {p.id for p in await accessible_projects(user)}
+        pids = pids + [i for i in current.project_ids if i not in allowed]
+    clash = await db.domains.find_one({"name": name, "_id": {"$ne": ObjectId(domain_id)}})
+    if clash:
+        raise HTTPException(409, "Domínio já cadastrado")
+    doc = await db.domains.find_one_and_update(
+        {"_id": ObjectId(domain_id)},
+        {"$set": {**body.model_dump(), "name": name, "project_ids": pids, "updated_at": now_iso()}},
+        return_document=True,
+    )
+    await log(user, f"Domínio {name} atualizado", pids, "domain")
+    return Domain.from_mongo(doc)
+
+
 @api.delete("/domains/{domain_id}")
-async def delete_domain(domain_id: str, _: User = Depends(get_current_user)):
-    if not ObjectId.is_valid(domain_id):
-        raise HTTPException(404, "Domínio não encontrado")
-    res = await db.domains.delete_one({"_id": ObjectId(domain_id)})
-    if not res.deleted_count:
-        raise HTTPException(404, "Domínio não encontrado")
+async def delete_domain(domain_id: str, user: User = Depends(get_current_user)):
+    d = await find_scoped_domain(domain_id, user)
+    await db.domains.delete_one({"_id": ObjectId(d.id)})
+    await log(user, f"Domínio {d.name} removido", d.project_ids, "delete")
     return {"ok": True}
 
 
@@ -264,15 +542,42 @@ async def seed():
         if email is None:
             doc.pop("email")
         await db.users.insert_one(doc)
+    operators = [str(d["_id"]) for d in await db.users.find({"role": "operador"}).to_list(100)]
+    settings = await db.settings.find_one({"key": "panel"}) or {}
+    defaults = [
+        ("PDAX", "Exchange · ordens e tokens", "#8B5CF6", "eye",
+         "Integração com a exchange PDAX: ordens, tokens e rotas da API.",
+         [("URL base da API", "URL", "https://api.pdax.donas.com.br"), ("Webhook", "Webhook", settings.get("pdax_webhook") or "https://hooks.donas.com.br/pdax")]),
+        ("BLING", "ERP · estoque e pedidos", "#EC4899", "city",
+         "Integração com o ERP Bling: estoque, produtos e pedidos.",
+         [("Webhook", "Webhook", settings.get("bling_webhook") or "https://hooks.donas.com.br/bling")]),
+    ]
+    ids = {}
+    for name, tagline, color, image, desc, creds in defaults:
+        doc = await db.projects.find_one({"slug": slugify(name)})
+        if not doc:
+            p = Project(name=name, tagline=tagline, color=color, image=image, description=desc, member_ids=operators,
+                        slug=slugify(name), created_at=now_iso(), updated_at=now_iso(),
+                        credentials=[Credential(label=lbl, kind=k, value=v, updated_at=now_iso()) for lbl, k, v in creds])
+            res = await db.projects.insert_one(p.to_mongo())
+            ids[name] = str(res.inserted_id)
+            await db.activity.insert_one(Activity(project_ids=[ids[name]], project_names=[name], user_name="Sistema",
+                                                  kind="project", message=f"Projeto {name} adicionado ao painel", at=now_iso()).to_mongo())
+        else:
+            ids[name] = str(doc["_id"])
+    # migrate legacy "integration" field on domains
+    legacy = {"PDAX": [ids["PDAX"]], "BLING": [ids["BLING"]], "Ambos": [ids["PDAX"], ids["BLING"]]}
+    async for d in db.domains.find({"integration": {"$exists": True}}):
+        await db.domains.update_one({"_id": d["_id"]}, {"$set": {"project_ids": legacy.get(d["integration"], [])}, "$unset": {"integration": ""}})
     if await db.domains.count_documents({}) == 0:
         samples = [
-            ("api.donas.com.br", "Produção", "Ambos", True, True, "Gateway principal"),
-            ("pdax.donas.com.br", "Produção", "PDAX", True, True, "Rotas PDAX"),
-            ("bling.donas.com.br", "Produção", "BLING", True, True, "Webhooks do Bling"),
-            ("hml.donas.com.br", "Homologação", "Ambos", False, False, "Ambiente de testes"),
+            ("api.donas.com.br", "Produção", ["PDAX", "BLING"], True, True, "Gateway principal"),
+            ("pdax.donas.com.br", "Produção", ["PDAX"], True, True, "Rotas PDAX"),
+            ("bling.donas.com.br", "Produção", ["BLING"], True, True, "Webhooks do Bling"),
+            ("hml.donas.com.br", "Homologação", ["PDAX", "BLING"], False, False, "Ambiente de testes"),
         ]
-        for n, env, integ, ssl, active, notes in samples:
-            d = Domain(name=n, environment=env, integration=integ, ssl=ssl, active=active, notes=notes,
+        for n, env, projs, ssl, active, notes in samples:
+            d = Domain(name=n, environment=env, project_ids=[ids[x] for x in projs], ssl=ssl, active=active, notes=notes,
                        created_at=now_iso(), updated_at=now_iso())
             await db.domains.insert_one(d.to_mongo())
 

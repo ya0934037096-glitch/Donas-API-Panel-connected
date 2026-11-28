@@ -6,13 +6,16 @@ import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import Domains from "@/pages/Domains";
 import Settings from "@/pages/Settings";
+import Projects from "@/pages/Projects";
+import ProjectDetail from "@/pages/ProjectDetail";
+import { ProjectsProvider } from "@/context/ProjectsContext";
 import { Layout } from "@/components/Layout";
 
 const Protected = () => {
   const { user, loading } = useAuth();
   if (loading) return <div className="min-h-screen grid place-items-center text-[#A855F7] font-mono text-xs tracking-widest">CARREGANDO...</div>;
   if (!user) return <Navigate to="/login" replace />;
-  return <Layout />;
+  return <ProjectsProvider><Layout /></ProjectsProvider>;
 };
 
 const LoginRoute = () => {
@@ -29,6 +32,8 @@ function App() {
           <Route path="/login" element={<LoginRoute />} />
           <Route element={<Protected />}>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/projetos" element={<Projects />} />
+            <Route path="/projetos/:slug" element={<ProjectDetail />} />
             <Route path="/dominios" element={<Domains />} />
             <Route path="/configuracoes" element={<Settings />} />
           </Route>

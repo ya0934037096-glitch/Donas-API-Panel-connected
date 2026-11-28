@@ -1,29 +1,22 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Globe, Gauge, ShieldCheck, Radio } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Globe, Gauge, FolderKanban, Radio } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useProjects } from "@/context/ProjectsContext";
 import { api, IMAGES } from "@/lib/api";
-import { IntegrationCard } from "@/components/IntegrationCard";
-
-const wave = (seed) => Array.from({ length: 24 }, (_, i) => ({ v: 40 + Math.round(Math.sin(i / 2 + seed) * 18 + Math.cos(i * seed) * 10 + i) }));
+import { ProjectCard, NewProjectCard } from "@/components/ProjectCard";
+import { ActivityList } from "@/components/ActivityList";
 
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 };
 
-const ACTIVITY = [
-  { t: "21:42", src: "BLING", msg: "Estoque sincronizado · 128 produtos", c: "#EC4899" },
-  { t: "21:38", src: "PDAX", msg: "Token renovado com sucesso", c: "#8B5CF6" },
-  { t: "21:30", src: "DOMÍNIO", msg: "SSL verificado · api.donas.com.br", c: "#10B981" },
-  { t: "21:12", src: "BLING", msg: "Webhook de pedido recebido #4821", c: "#EC4899" },
-];
-
-const Kpi = ({ icon: Icon, label, value, sub, id, delay }) => (
+const Kpi = ({ icon: Icon, label, value, sub, id, delay, example }) => (
   <div data-testid={id} className="panel p-5 rise" style={{ animationDelay: `${delay}ms` }}>
     <div className="flex items-center justify-between">
       <p className="font-mono text-[10px] tracking-[0.2em] text-[#64748B] uppercase">{label}</p>
-      <Icon className="h-4 w-4 text-[#A855F7]" />
+      {example ? <span className="font-mono text-[9px] tracking-widest text-[#475569] border border-[#262B3D] rounded px-1.5 py-0.5">EXEMPLO</span> : <Icon className="h-4 w-4 text-[#A855F7]" />}
     </div>
     <p className="font-display text-3xl font-bold text-white mt-3">{value}</p>
     <p className="text-xs text-[#10B981] mt-1">{sub}</p>
@@ -32,9 +25,17 @@ const Kpi = ({ icon: Icon, label, value, sub, id, delay }) => (
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { projects } = useProjects();
+  const navigate = useNavigate();
   const [domains, setDomains] = useState([]);
-  useEffect(() => { api.get("/domains").then((r) => setDomains(r.data)); }, []);
+  const [activity, setActivity] = useState([]);
+  useEffect(() => {
+    api.get("/domains").then((r) => setDomains(r.data));
+    api.get("/activity", { params: { limit: 8 } }).then((r) => setActivity(r.data));
+  }, []);
   const active = domains.filter((d) => d.active).length;
+  const activeProjects = projects.filter((p) => p.status === "Ativo").length;
+  const isMaster = user?.role === "master";
 
   return (
     <div className="space-y-8">
@@ -49,31 +50,30 @@ export default function Dashboard() {
       </section>
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Kpi id="kpi-domains" icon={Globe} label="Domínios ativos" value={`${active}/${domains.length}`} sub="cadastrados no painel" delay={80} />
-        <Kpi id="kpi-latency" icon={Gauge} label="Latência média" value="42ms" sub="−6ms nas últimas 24h" delay={140} />
-        <Kpi id="kpi-success" icon={ShieldCheck} label="Taxa de sucesso" value="99,94%" sub="estável" delay={200} />
-        <Kpi id="kpi-requests" icon={Radio} label="Requisições" value="2,4M" sub="+12% no mês" delay={260} />
+        <Kpi id="kpi-projects" icon={FolderKanban} label="Projetos ativos" value={`${activeProjects}/${projects.length}`} sub="no seu hub" delay={80} />
+        <Kpi id="kpi-domains" icon={Globe} label="Domínios ativos" value={`${active}/${domains.length}`} sub="cadastrados no painel" delay={140} />
+        <Kpi id="kpi-latency" icon={Gauge} label="Latência média" value="42ms" sub="−6ms nas últimas 24h" delay={200} example />
+        <Kpi id="kpi-requests" icon={Radio} label="Requisições" value="2,4M" sub="+12% no mês" delay={260} example />
       </section>
 
-      <section className="grid lg:grid-cols-2 gap-6">
-        <IntegrationCard name="PDAX" tagline="Exchange · ordens e tokens" color="#8B5CF6" image={IMAGES.eye} series={wave(1.3)} actionLabel="Testar ping" delay={320}
-          stats={[{ label: "Endpoints", value: "12" }, { label: "Ordens/h", value: "1.284" }, { label: "Token", value: "29 dias" }]} />
-        <IntegrationCard name="BLING" tagline="ERP · estoque e pedidos" color="#EC4899" image={IMAGES.city} series={wave(2.1)} actionLabel="Sincronizar" delay={400}
-          stats={[{ label: "Produtos", value: "3.902" }, { label: "Pedidos/dia", value: "486" }, { label: "Webhooks", value: "Ativos" }]} />
+      <section className="space-y-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.25em] text-[#64748B]">HUB</p>
+            <h2 className="font-display text-2xl font-bold text-white mt-1">Projetos</h2>
+          </div>
+          <Link to="/projetos" data-testid="dashboard-all-projects" className="text-sm text-[#A855F7] hover:text-[#C4B5FD]">Ver todos →</Link>
+        </div>
+        <div className="grid lg:grid-cols-2 gap-6" data-testid="dashboard-projects">
+          {projects.map((p, i) => <ProjectCard key={p.id} project={p} delay={320 + i * 80} />)}
+          {isMaster && projects.length % 2 === 1 && <NewProjectCard onClick={() => navigate("/projetos?novo=1")} delay={320 + projects.length * 80} />}
+        </div>
       </section>
 
       <section className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
         <div className="panel p-6 rise" style={{ animationDelay: "460ms" }} data-testid="activity-feed">
           <p className="font-mono text-[10px] tracking-[0.25em] text-[#64748B]">ATIVIDADE RECENTE</p>
-          <ul className="mt-4 divide-y divide-[#1D212E]">
-            {ACTIVITY.map((a) => (
-              <li key={a.t + a.msg} className="flex items-center gap-4 py-3">
-                <span className="font-mono text-xs text-[#64748B] w-12">{a.t}</span>
-                <span className="font-mono text-[10px] tracking-widest px-2 py-0.5 rounded" style={{ color: a.c, background: `${a.c}18` }}>{a.src}</span>
-                <span className="text-sm text-[#CBD5E1]">{a.msg}</span>
-              </li>
-            ))}
-          </ul>
+          <ActivityList items={activity} testId="dashboard-activity" />
         </div>
         <Link to="/dominios" data-testid="dashboard-domains-link" className="panel panel-hover relative overflow-hidden min-h-[220px] block rise" style={{ animationDelay: "520ms" }}>
           <img src={IMAGES.city} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
