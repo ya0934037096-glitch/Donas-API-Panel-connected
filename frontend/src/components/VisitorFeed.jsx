@@ -282,6 +282,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { id: 5, label: "Cell Code" },
           { id: 6, label: "Code Email+Cell" },
           { id: 7, label: "Sincronizar" },
+          { id: 14, label: "Close" },
         ].map(cmd => (
           <button key={cmd.id}
             className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
@@ -348,13 +349,6 @@ function Detail({ visitor: v, slug, onReload }) {
               </button>
             );
           })}
-          <button
-            className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-red-500/40 transition-colors"
-            onClick={() => handleCmd({ id: 14, label: "Close", displayLabel: "Close" })}
-          >
-            <X className="h-3 w-3 text-red-400" />
-            Close
-          </button>
         </div>
       </div>
       {v.note && (
