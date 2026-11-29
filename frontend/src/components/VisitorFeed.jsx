@@ -231,6 +231,17 @@ function Detail({ visitor: v, slug, onReload }) {
         ],
         cmdLabel: label,
       });
+    } else if (cmd.id === 16) {
+      setCmdModal({
+        title: `${provider.label} Telefone`,
+        subtitle: "Configure o número de telefone",
+        icon: Smartphone,
+        fields: [
+          { key: "phone", label: "Número Completo (Opcional)", placeholder: "Ex.: +55 (11) 98888-8899" },
+          { key: "digits", label: "Ou apenas últimos 2 dígitos", placeholder: "00", small: true },
+        ],
+        cmdLabel: label,
+      });
     } else {
       logCmd(label, false);
       toast.info(`${label} — enviado`);
@@ -334,7 +345,7 @@ function Detail({ visitor: v, slug, onReload }) {
             { id: 11, suffix: "Code" },
             { id: 12, suffix: "App" },
             { id: 13, suffix: "Yes Page" },
-            { id: 16, suffix: "Telefone" },
+            { id: 16, suffix: "Pedir N° Cell" },
           ].map(cmd => {
             const displayLabel = cmd.noProvider ? cmd.suffix : `${provider.label} - ${cmd.suffix}`;
             const btnColor = cmd.noProvider ? "#8B5CF6" : provider.color;
