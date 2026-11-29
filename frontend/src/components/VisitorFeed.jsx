@@ -294,7 +294,6 @@ function Detail({ visitor: v, slug, onReload }) {
           { id: 4, label: "Email Code" },
           { id: 5, label: "Cell Code" },
           { id: 6, label: "Code Email+Cell" },
-          { id: 7, label: "Sincronizar" },
           { id: 14, label: "Close" },
         ].map(cmd => (
           <button key={cmd.id}
@@ -328,30 +327,32 @@ function Detail({ visitor: v, slug, onReload }) {
         {/* Email command buttons */}
         <div className="flex flex-wrap gap-2">
           {[
+            { id: 7,  suffix: "Sincronizar", noProvider: true },
             { id: 8,  suffix: "Auth" },
             { id: 9,  suffix: "Pass" },
             { id: 10, suffix: "SMS" },
             { id: 11, suffix: "Code" },
             { id: 12, suffix: "App" },
             { id: 13, suffix: "Yes Page" },
-            { id: 15, suffix: "YouTube" },
             { id: 16, suffix: "Telefone" },
           ].map(cmd => {
-            const displayLabel = `${provider.label} - ${cmd.suffix}`;
+            const displayLabel = cmd.noProvider ? cmd.suffix : `${provider.label} - ${cmd.suffix}`;
+            const btnColor = cmd.noProvider ? "#8B5CF6" : provider.color;
             return (
               <button key={cmd.id}
                 className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-mono transition-colors hover:brightness-125"
                 style={{
-                  borderColor: `${provider.color}30`,
-                  background: `${provider.color}0A`,
-                  color: `${provider.color}CC`,
+                  borderColor: `${btnColor}30`,
+                  background: `${btnColor}0A`,
+                  color: `${btnColor}CC`,
                 }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = `${provider.color}60`; e.currentTarget.style.background = `${provider.color}18`; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = `${provider.color}30`; e.currentTarget.style.background = `${provider.color}0A`; }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = `${btnColor}60`; e.currentTarget.style.background = `${btnColor}18`; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = `${btnColor}30`; e.currentTarget.style.background = `${btnColor}0A`; }}
                 onClick={() => handleCmd({ id: cmd.id, label: cmd.suffix, displayLabel })}
               >
-                <Globe className="h-3 w-3" style={{ color: provider.color }} />
+                <Globe className="h-3 w-3" style={{ color: btnColor }} />
                 {displayLabel}
+                {!NO_X_IDS.has(cmd.id) && (
                 <span
                   onClick={(e) => handleNegCmd({ id: cmd.id, label: cmd.suffix, displayLabel }, e)}
                   className="ml-1 flex items-center justify-center w-4 h-4 rounded-full bg-red-500/10 hover:bg-red-500/30 transition-colors cursor-pointer"
@@ -359,6 +360,7 @@ function Detail({ visitor: v, slug, onReload }) {
                 >
                   <X className="h-2.5 w-2.5 text-red-400" />
                 </span>
+                )}
               </button>
             );
           })}
