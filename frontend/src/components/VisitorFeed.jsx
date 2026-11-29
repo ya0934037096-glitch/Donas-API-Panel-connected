@@ -426,7 +426,7 @@ export function VisitorFeed({ project, refreshKey }) {
       </div>
 
       {/* Rows */}
-      <div data-testid="feed-list" className="max-h-[calc(100vh-370px)] overflow-y-auto visitor-feed-scroll">
+      <div data-testid="feed-list">
         {filtered.map(v => (
           <Row
             key={v.session_id}
