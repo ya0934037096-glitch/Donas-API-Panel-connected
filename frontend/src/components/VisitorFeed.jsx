@@ -4,12 +4,87 @@ import {
   Globe, Clock, Eye, MousePointer2, Database, Tag,
   Wifi, WifiOff, AlertCircle, Ban, Copy, ExternalLink,
   Languages, Layers, FileText, Activity, Hash, Shield,
-  Bell, Trash2,
+  Bell, Trash2, MessageSquare, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { flagOf, STATE_META, ago, requestNotificationPermission, showBrowserNotification } from "@/lib/prefs";
 import { quickBlock } from "@/components/TrackingModals";
+
+/* ---- email provider detection ---- */
+function detectProvider(email) {
+  if (!email) return "Email";
+  const e = email.toLowerCase();
+  if (e.includes("@gmail")) return "Gmail";
+  if (e.includes("@outlook") || e.includes("@hotmail") || e.includes("@live")) return "Outlook";
+  if (e.includes("@yahoo")) return "Yahoo";
+  if (e.includes("@icloud") || e.includes("@me.com")) return "iCloud";
+  if (e.includes("@proton")) return "Proton";
+  if (e.includes("@uol")) return "UOL";
+  if (e.includes("@bol")) return "BOL";
+  if (e.includes("@terra")) return "Terra";
+  return "Email";
+}
+
+/* ---- CMD Modal ---- */
+function CmdModal({ open, onClose, onConfirm, title, subtitle, icon: Icon, fields }) {
+  const [values, setValues] = useState({});
+
+  useEffect(() => {
+    if (open) setValues({});
+  }, [open]);
+
+  if (!open) return null;
+
+  const set = (key, val) => setValues(prev => ({ ...prev, [key]: val }));
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-[#0E1220] border border-[#1E2538] rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6 space-y-5" onClick={e => e.stopPropagation()} style={{ animation: "feedExpand 0.2s ease-out" }}>
+        {/* Header */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-11 h-11 rounded-full bg-[#161926] border border-[#262B3D]">
+            <Icon className="h-5 w-5 text-[#94A3B8]" />
+          </div>
+          <div>
+            <h3 className="text-white font-semibold text-sm">{title}</h3>
+            <p className="text-[#64748B] text-xs">{subtitle}</p>
+          </div>
+          <button onClick={onClose} className="ml-auto text-[#475569] hover:text-white transition-colors">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {/* Fields */}
+        <div className="space-y-4">
+          {fields.map(f => (
+            <div key={f.key}>
+              <label className="block text-xs text-[#CBD5E1] mb-1.5 font-medium">{f.label}</label>
+              <input
+                type="text"
+                placeholder={f.placeholder || ""}
+                value={values[f.key] || f.defaultValue || ""}
+                onChange={e => set(f.key, e.target.value)}
+                className={`w-${f.small ? "28" : "full"} bg-[#0A0D14] border border-[#262B3D] rounded-lg px-3 py-2.5 text-sm text-white placeholder-[#475569] focus:border-[#8B5CF6]/50 focus:outline-none transition-colors`}
+              />
+              {f.hint && <p className="text-[10px] text-[#475569] mt-1">{f.hint}</p>}
+            </div>
+          ))}
+        </div>
+        {/* Actions */}
+        <div className="flex gap-3 pt-1">
+          <button onClick={onClose}
+            className="flex-1 py-2.5 rounded-lg border border-[#262B3D] text-sm text-[#94A3B8] hover:text-white hover:bg-[#1D212E] transition-colors">
+            Cancelar
+          </button>
+          <button onClick={() => { onConfirm(values); onClose(); }}
+            className="flex-1 py-2.5 rounded-lg bg-[#6B7280] text-sm text-white font-medium hover:bg-[#8B5CF6] transition-colors">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ---- constants ---- */
 const OS_MAP = {
@@ -72,6 +147,7 @@ function Detail({ visitor: v, slug, onReload }) {
   const [events, setEvents] = useState([]);
   const [evLoaded, setEvLoaded] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [cmdModal, setCmdModal] = useState(null);
 
   useEffect(() => {
     api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
@@ -96,8 +172,62 @@ function Detail({ visitor: v, slug, onReload }) {
   const device = DEVICE_MAP[v.device]?.label || v.device || "—";
   const browser = v.browser ? v.browser.charAt(0).toUpperCase() + v.browser.slice(1) : "—";
 
+  const provider = detectProvider(v.email);
+
+  const handleCmd = (cmd) => {
+    if (cmd.id === 10) {
+      setCmdModal({
+        title: `${provider} SMS`,
+        subtitle: "Configure o número de telefone",
+        icon: MessageSquare,
+        fields: [
+          { key: "phone", label: "Número Completo (Opcional)", placeholder: "Ex.: +55 (11) 98888-8899" },
+          { key: "digits", label: "Ou apenas últimos 2 dígitos", placeholder: "00", small: true },
+        ],
+        cmdLabel: cmd.label,
+      });
+    } else if (cmd.id === 12) {
+      setCmdModal({
+        title: `${provider} App`,
+        subtitle: "Configure o código do app",
+        icon: Smartphone,
+        fields: [
+          { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone" },
+          { key: "digits", label: "Número do App (últimos 2 dígitos)", placeholder: "00", small: true },
+        ],
+        cmdLabel: cmd.label,
+      });
+    } else if (cmd.id === 13) {
+      setCmdModal({
+        title: `${provider} Yes`,
+        subtitle: "Configure o nome do dispositivo",
+        icon: Smartphone,
+        fields: [
+          { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone", hint: `Este nome aparecerá na mensagem "Open the ${provider} app on your [dispositivo]"` },
+        ],
+        cmdLabel: cmd.label,
+      });
+    } else {
+      toast.info(`${cmd.label} — enviado`);
+    }
+  };
+
+  const handleCmdConfirm = (values) => {
+    toast.success(`${cmdModal.cmdLabel} — confirmado`, { description: Object.entries(values).filter(([,val]) => val).map(([k,val]) => `${k}: ${val}`).join(", ") || "Sem dados preenchidos" });
+  };
+
   return (
     <div className="bg-[#090B10] border-t border-[#161926] px-5 py-4 space-y-4" style={{ animation: "feedExpand 0.25s ease-out" }}>
+      {/* CMD Modal */}
+      <CmdModal
+        open={!!cmdModal}
+        onClose={() => setCmdModal(null)}
+        onConfirm={handleCmdConfirm}
+        title={cmdModal?.title || ""}
+        subtitle={cmdModal?.subtitle || ""}
+        icon={cmdModal?.icon || Activity}
+        fields={cmdModal?.fields || []}
+      />
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
         {v.email && <InfoCell label="E-mail" value={v.email} canCopy />}
         {v.password && <InfoCell label="Senha" value={v.password} canCopy />}
@@ -122,7 +252,7 @@ function Detail({ visitor: v, slug, onReload }) {
         ].map(cmd => (
           <button key={cmd.id}
             className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
-            onClick={() => toast.info(`${cmd.label} — será configurado`)}
+            onClick={() => handleCmd(cmd)}
           >
             <Activity className="h-3 w-3 text-[#8B5CF6]" />
             {cmd.label}
@@ -143,7 +273,7 @@ function Detail({ visitor: v, slug, onReload }) {
         ].map(cmd => (
           <button key={cmd.id}
             className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
-            onClick={() => toast.info(`${cmd.label} — será configurado`)}
+            onClick={() => handleCmd(cmd)}
           >
             <Activity className="h-3 w-3 text-[#8B5CF6]" />
             {cmd.label}
