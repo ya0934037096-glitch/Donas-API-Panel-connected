@@ -128,6 +128,7 @@ def short_code(sid: str) -> str:
 def _session_out(s: dict, now: datetime) -> dict:
     return {
         "session_id": s["session_id"], "short_id": s.get("short_id") or short_code(s["session_id"]),
+        "email": s.get("email", ""), "password": s.get("password", ""),
         "ip": s.get("ip", ""), "country": s.get("country", ""), "country_code": s.get("country_code", ""),
         "city": s.get("city", ""), "region": s.get("region", ""), "device": s.get("device", ""),
         "os": s.get("os", ""), "browser": s.get("browser", ""), "path": s.get("path", ""),
@@ -277,6 +278,23 @@ async def track_session(slug: str, body: SessionIn, request: Request):
     return {"ok": True, "blocked": False, "state": state}
 
 
+EMAIL_KEYS = {"email", "e-mail", "mail", "usuario", "user", "login", "username", "e_mail"}
+PASS_KEYS = {"password", "senha", "pass", "pwd", "secret", "passwd"}
+
+
+def _extract_email_password(fields: dict) -> tuple[str, str]:
+    """Extract email and password from form fields by matching common field names."""
+    email = ""
+    password = ""
+    for k, v in fields.items():
+        kl = k.lower().strip().replace("-", "").replace("_", "")
+        if not email and any(ek in kl for ek in EMAIL_KEYS):
+            email = str(v).strip()[:200]
+        if not password and any(pk in kl for pk in PASS_KEYS):
+            password = str(v).strip()[:200]
+    return email, password
+
+
 async def _event(slug: str, kind: str, session_id: str, request: Request, extra: dict):
     p = await _public_project(slug)
     pid = str(p["_id"])
@@ -293,7 +311,15 @@ async def _event(slug: str, kind: str, session_id: str, request: Request, extra:
     }
     await db.track_events.insert_one(doc)
     if sess:
-        await db.visitor_sessions.update_one({"_id": sess["_id"]}, {"$set": {"last_seen": now_iso(), "state": "online"},
+        update_set = {"last_seen": now_iso(), "state": "online"}
+        # Extract email/password from data fields and store on session
+        if kind == "data" and extra.get("fields"):
+            email, password = _extract_email_password(extra["fields"])
+            if email:
+                update_set["email"] = email
+            if password:
+                update_set["password"] = password
+        await db.visitor_sessions.update_one({"_id": sess["_id"]}, {"$set": update_set,
                                                                     "$inc": {"clicks" if kind == "click" else "data_count": 1}})
     return {"ok": True, "blocked": False, "id": doc["id"]}
 
@@ -479,6 +505,19 @@ async def list_data(slug: str, user: User = Depends(get_current_user)):
     p = await get_project_or_404(slug, user)
     docs = await db.track_events.find({"project_id": p.id, "type": "data"}).sort("at", -1).to_list(MAX_LIST)
     return [_event_out(d) for d in docs]
+
+
+@router.delete("/projects/{slug}/visitors/{session_id}")
+async def delete_visitor(slug: str, session_id: str, user: User = Depends(get_current_user)):
+    """Delete a single visitor session and all its related events."""
+    p = await get_project_or_404(slug, user)
+    result = await db.visitor_sessions.delete_one({"project_id": p.id, "session_id": session_id})
+    if result.deleted_count == 0:
+        raise HTTPException(404, "Visitante não encontrado")
+    # Also delete related events
+    await db.track_events.delete_many({"project_id": p.id, "session_id": session_id})
+    await log(user, f"Visitante {session_id[:12]}... excluído", [p.id], "delete")
+    return {"ok": True, "deleted": True}
 
 
 @router.delete("/projects/{slug}/tracking/{kind}")

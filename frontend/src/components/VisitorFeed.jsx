@@ -4,7 +4,7 @@ import {
   Globe, Clock, Eye, MousePointer2, Database, Tag,
   Wifi, WifiOff, AlertCircle, Ban, Copy, ExternalLink,
   Languages, Layers, FileText, Activity, Hash, Shield,
-  Bell,
+  Bell, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -63,19 +63,34 @@ const copy = async (txt, label = "Copiado") => {
 /*
  * GRID TEMPLATE — fixed columns for perfect alignment.
  * grid-template-columns mirrors exactly between header & rows.
+ * E-MAIL replaces ID (wider), SENHA added next to it.
  */
-const GRID = "80px 72px 80px 78px 140px 1fr 62px 120px 110px 20px";
+const GRID = "minmax(120px,1.5fr) minmax(80px,1fr) 72px 80px 78px 140px 1fr 62px 110px 20px";
 
 /* ---- Expanded detail ---- */
 function Detail({ visitor: v, slug, onReload }) {
   const [events, setEvents] = useState([]);
   const [evLoaded, setEvLoaded] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
       .then(r => { setEvents(r.data); setEvLoaded(true); })
       .catch(() => setEvLoaded(true));
   }, [slug, v.session_id]);
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/projects/${slug}/visitors/${v.session_id}`);
+      toast.success("Visitante excluído");
+      onReload();
+    } catch (e) {
+      toast.error("Erro ao excluir visitante");
+      setDeleting(false);
+    }
+  };
 
   const os = OS_MAP[v.os]?.label || v.os || "—";
   const device = DEVICE_MAP[v.device]?.label || v.device || "—";
@@ -84,6 +99,8 @@ function Detail({ visitor: v, slug, onReload }) {
   return (
     <div className="bg-[#090B10] border-t border-[#161926] px-5 py-4 space-y-4" style={{ animation: "feedExpand 0.25s ease-out" }}>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+        {v.email && <InfoCell label="E-mail" value={v.email} canCopy />}
+        {v.password && <InfoCell label="Senha" value={v.password} canCopy />}
         <InfoCell label="Dispositivo" value={device} />
         <InfoCell label="Sistema" value={os} />
         <InfoCell label="Navegador" value={browser} />
@@ -135,9 +152,11 @@ function Detail({ visitor: v, slug, onReload }) {
         </div>
       )}
       <div className="flex gap-2 pt-1 border-t border-[#161926]">
+        <ActionBtn icon={Trash2} label="Excluir" danger testId={`feed-delete-${v.short_id}`}
+          onClick={handleDelete} disabled={deleting} />
         {v.ip && !v.blocked && <ActionBtn icon={Ban} label="Bloquear IP" danger testId={`feed-block-${v.short_id}`} onClick={() => quickBlock(slug, v.ip, onReload)} />}
         {v.ip && <ActionBtn icon={Copy} label="Copiar IP" testId={`feed-copy-ip-${v.short_id}`} onClick={() => copy(v.ip, "IP copiado")} />}
-        <ActionBtn icon={Hash} label="Copiar ID" testId={`feed-copy-sid-${v.short_id}`} onClick={() => copy(v.session_id, "Session ID copiado")} />
+        {v.email && <ActionBtn icon={Copy} label="Copiar E-mail" testId={`feed-copy-email-${v.short_id}`} onClick={() => copy(v.email, "E-mail copiado")} />}
       </div>
     </div>
   );
@@ -189,13 +208,17 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
         className={`w-full grid items-center px-4 py-2.5 text-left cursor-pointer transition-colors border-b border-[#111320] ${expanded ? "" : "hover:bg-[#0C0E16]/60"}`}
         style={{ gridTemplateColumns: GRID }}
       >
-        {/* 1. ID */}
-        <span className="font-mono text-[10px] truncate">
-          <span className="text-[#64748B]">ID: </span>
-          <span className="text-[#CBD5E1] font-semibold">{v.short_id}</span>
+        {/* 1. E-mail */}
+        <span className="font-mono text-[10px] truncate" title={v.email || "—"}>
+          <span className="text-[#CBD5E1] font-semibold">{v.email || "—"}</span>
         </span>
 
-        {/* 2. Status */}
+        {/* 2. Senha */}
+        <span className="font-mono text-[10px] truncate" title={v.password || "—"}>
+          <span className="text-[#94A3B8]">{v.password || "—"}</span>
+        </span>
+
+        {/* 3. Status */}
         <span className="flex items-center gap-1" data-testid={`feed-status-${v.short_id}`}>
           {v.state === "online" ? <Wifi className="h-3 w-3 shrink-0" style={{ color: st.color }} />
            : v.state === "away" ? <AlertCircle className="h-3 w-3 shrink-0" style={{ color: st.color }} />
@@ -203,13 +226,13 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
           <span className="text-[10px] font-semibold" style={{ color: st.color }}>{st.label}</span>
         </span>
 
-        {/* 3. Device */}
+        {/* 4. Device */}
         <span className="flex items-center gap-1 text-[10px] text-[#94A3B8]">
           <DevIcon className="h-3 w-3 text-[#64748B] shrink-0" />
           <span className="truncate">{devInfo.label}</span>
         </span>
 
-        {/* 4. OS — always rendered, shows "—" when empty */}
+        {/* 5. OS */}
         <span className="flex items-center gap-1 text-[10px] text-[#94A3B8] truncate">
           {v.os === "windows" && <span className="shrink-0">🪟</span>}
           {v.os === "apple" && <span className="shrink-0">🍎</span>}
@@ -218,31 +241,20 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
           <span className="truncate">{osLabel}</span>
         </span>
 
-        {/* 5. IP */}
+        {/* 6. IP */}
         <span className="font-mono text-[10px] truncate">
-          <span className="text-[#475569]">IP: </span>
           <span className="text-[#CBD5E1] font-semibold">{v.ip || "—"}</span>
         </span>
 
-        {/* 6. Location (flex) */}
+        {/* 7. Location */}
         <span className="flex items-center gap-1.5 text-[10px] text-[#94A3B8] min-w-0 overflow-hidden">
           <span className="text-sm shrink-0 leading-none">{flagOf(v.country_code)}</span>
           <span className="truncate">{locationFull(v)}</span>
         </span>
 
-        {/* 7. Time */}
+        {/* 8. Time */}
         <span className="text-[10px] text-[#64748B] text-right font-mono tabular-nums">
           {fmtTime(v.last_seen)}
-        </span>
-
-        {/* 8. Tags */}
-        <span className="flex items-center gap-1 overflow-hidden">
-          {(v.tags || []).map(t => (
-            <span key={t} className="font-mono text-[8px] tracking-wider font-bold px-1.5 py-0.5 rounded whitespace-nowrap"
-              style={{ background: `${color}15`, color: color || "#C4B5FD", border: `1px solid ${color}30` }}>
-              <Tag className="h-2 w-2 inline mr-0.5" style={{ verticalAlign: "-1px" }} />{t}
-            </span>
-          ))}
         </span>
 
         {/* 9. Stage */}
@@ -360,7 +372,9 @@ export function VisitorFeed({ project, refreshKey }) {
     if (filter !== "all" && v.state !== filter) return false;
     if (search) {
       const q = search.toLowerCase();
-      return (v.short_id || "").toLowerCase().includes(q)
+      return (v.email || "").toLowerCase().includes(q)
+        || (v.password || "").toLowerCase().includes(q)
+        || (v.short_id || "").toLowerCase().includes(q)
         || (v.ip || "").includes(q)
         || (v.country || "").toLowerCase().includes(q)
         || (v.city || "").toLowerCase().includes(q)
@@ -395,7 +409,7 @@ export function VisitorFeed({ project, refreshKey }) {
 
         {/* Search */}
         <div className="relative">
-          <input type="text" placeholder="Buscar IP, ID, local, tag..." value={search} onChange={e => setSearch(e.target.value)} data-testid="feed-search"
+          <input type="text" placeholder="Buscar e-mail, IP, local..." value={search} onChange={e => setSearch(e.target.value)} data-testid="feed-search"
             className="rounded-lg bg-[#08090D] border border-[#1D212E] pl-3 pr-8 py-1.5 text-[10px] text-white font-mono placeholder:text-[#333848] focus:outline-none focus:border-[#A855F7]/50 w-52 transition-colors" />
           {search && <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#475569] hover:text-white text-xs">✕</button>}
         </div>
@@ -419,14 +433,14 @@ export function VisitorFeed({ project, refreshKey }) {
         className="grid items-center px-4 py-1.5 text-[8px] font-mono tracking-[0.18em] text-[#333848] border-b border-[#0E1018] bg-[#08090D]/60 font-bold select-none uppercase"
         style={{ gridTemplateColumns: GRID }}
       >
-        <span>ID</span>
+        <span>E-mail</span>
+        <span>Senha</span>
         <span>Status</span>
         <span>Aparelho</span>
         <span>Sistema</span>
         <span>IP</span>
         <span>Localização</span>
         <span className="text-right">Hora</span>
-        <span>Tags</span>
         <span className="text-right">Etapa</span>
         <span />
       </div>
