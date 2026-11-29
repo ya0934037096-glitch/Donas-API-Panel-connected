@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown, ChevronUp, Monitor, Smartphone, Tablet,
   Globe, Clock, Eye, MousePointer2, Database, Tag,
   Wifi, WifiOff, AlertCircle, Ban, Copy, ExternalLink,
   Languages, Layers, FileText, Activity, Hash, Shield,
+  Bell,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { flagOf, STATE_META, ago } from "@/lib/prefs";
+import { flagOf, STATE_META, ago, requestNotificationPermission, showBrowserNotification } from "@/lib/prefs";
 import { quickBlock } from "@/components/TrackingModals";
 
 /* ---- constants ---- */
@@ -287,13 +288,67 @@ export function VisitorFeed({ project, refreshKey }) {
   const [filter, setFilter] = useState("all");
   const [expandedId, setExpandedId] = useState(null);
   const [search, setSearch] = useState("");
+  const [newCount, setNewCount] = useState(0);
+  const knownIdsRef = useRef(new Set());
+  const isFirstLoadRef = useRef(true);
   const color = project.color || "#8B5CF6";
+
+  /* Request browser notification permission on mount */
+  useEffect(() => { requestNotificationPermission(); }, []);
 
   const load = useCallback(() => {
     api.get(`/projects/${project.slug}/feed`)
-      .then(r => { setItems(r.data); setLoaded(true); })
+      .then(r => {
+        const data = r.data;
+        setItems(data);
+        setLoaded(true);
+
+        /* Detect new visitors */
+        if (isFirstLoadRef.current) {
+          knownIdsRef.current = new Set(data.map(v => v.session_id));
+          isFirstLoadRef.current = false;
+        } else {
+          const currentIds = new Set(data.map(v => v.session_id));
+          const newVisitors = data.filter(v => !knownIdsRef.current.has(v.session_id));
+
+          if (newVisitors.length > 0) {
+            knownIdsRef.current = currentIds;
+            setNewCount(prev => prev + newVisitors.length);
+
+            /* Toast notifications for new visitors */
+            newVisitors.slice(0, 3).forEach(v => {
+              const loc = [v.country, v.city].filter(Boolean).join(" - ") || "Local desconhecido";
+              const flag = v.country_code ? String.fromCodePoint(...v.country_code.toUpperCase().split("").map(c => 127397 + c.charCodeAt(0))) : "🌐";
+              toast.info(
+                `${flag} Novo visitante: ${v.short_id}`,
+                { description: `${loc} · ${v.ip || "IP desconhecido"}`, duration: 5000 }
+              );
+            });
+            if (newVisitors.length > 3) {
+              toast.info(`+${newVisitors.length - 3} outros visitantes chegaram`);
+            }
+
+            /* Browser notification */
+            if (newVisitors.length === 1) {
+              const v = newVisitors[0];
+              const loc = [v.country, v.city].filter(Boolean).join(" - ") || "";
+              showBrowserNotification(
+                `Novo visitante em ${project.name}`,
+                `${v.short_id} · ${v.ip || ""} ${loc}`
+              );
+            } else {
+              showBrowserNotification(
+                `${newVisitors.length} novos visitantes em ${project.name}`,
+                `Visitantes chegaram ao projeto`
+              );
+            }
+          } else {
+            knownIdsRef.current = currentIds;
+          }
+        }
+      })
       .catch(() => {});
-  }, [project.slug]);
+  }, [project.slug, project.name]);
 
   useEffect(() => {
     load();
@@ -330,7 +385,15 @@ export function VisitorFeed({ project, refreshKey }) {
             <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" /> Live
           </span>
           <span className="font-mono text-[10px] text-[#475569]">({count("all")} total)</span>
+          {newCount > 0 && (
+            <span className="flex items-center gap-1 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full animate-pulse"
+              style={{ background: `${color}18`, color, border: `1px solid ${color}35` }}>
+              <Bell className="h-2.5 w-2.5" /> +{newCount} novo{newCount > 1 ? "s" : ""}
+            </span>
+          )}
         </div>
+
+        {/* Search */}
         <div className="relative">
           <input type="text" placeholder="Buscar IP, ID, local, tag..." value={search} onChange={e => setSearch(e.target.value)} data-testid="feed-search"
             className="rounded-lg bg-[#08090D] border border-[#1D212E] pl-3 pr-8 py-1.5 text-[10px] text-white font-mono placeholder:text-[#333848] focus:outline-none focus:border-[#A855F7]/50 w-52 transition-colors" />

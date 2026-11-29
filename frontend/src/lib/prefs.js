@@ -9,7 +9,7 @@ export const applyTheme = (t = getTheme()) => {
 };
 export const setTheme = (t) => { localStorage.setItem(THEME_KEY, t); applyTheme(t); window.dispatchEvent(new Event("donas-theme")); };
 
-export const getSound = () => localStorage.getItem(SOUND_KEY) === "on";
+export const getSound = () => localStorage.getItem(SOUND_KEY) !== "off";
 export const setSound = (on) => localStorage.setItem(SOUND_KEY, on ? "on" : "off");
 
 let ctx;
@@ -31,6 +31,37 @@ export const beep = (kind = "visit") => {
       o.start(t); o.stop(t + 0.2);
     });
   } catch { /* audio not available */ }
+};
+
+/* ---- Notification MP3 ---- */
+const NOTIFICATION_MP3_URL = "https://customer-assets-7cd3h4nn.emergentagent.net/job_ola-projeto-5--3c8s6zfc/artifacts/03c8a76b79f47cfd_mensagem_msn_toquesengracadosmp3.com.mp3";
+let notificationAudio = null;
+
+export const playNotificationSound = () => {
+  try {
+    if (!notificationAudio) {
+      notificationAudio = new Audio(NOTIFICATION_MP3_URL);
+      notificationAudio.volume = 0.7;
+    }
+    // Reset to start if already playing
+    notificationAudio.currentTime = 0;
+    notificationAudio.play().catch(() => { /* autoplay blocked */ });
+  } catch { /* audio not available */ }
+};
+
+/* ---- Browser Notification ---- */
+export const requestNotificationPermission = () => {
+  if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+};
+
+export const showBrowserNotification = (title, body) => {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, { body, icon: "/favicon.ico", tag: "donas-visitor" });
+    }
+  } catch { /* notification not available */ }
 };
 
 export const flagOf = (cc = "") =>

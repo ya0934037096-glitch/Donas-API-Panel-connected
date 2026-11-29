@@ -5,7 +5,7 @@ import {
   Monitor, Smartphone, Apple, Chrome, Compass, Flame,
 } from "lucide-react";
 import { api, IMAGES } from "@/lib/api";
-import { getTheme, setTheme, getSound, setSound as saveSound, beep, flagOf, placeOf, STATE_META } from "@/lib/prefs";
+import { getTheme, setTheme, getSound, setSound as saveSound, playNotificationSound, flagOf, placeOf, STATE_META } from "@/lib/prefs";
 
 const OS_ICON = { windows: Monitor, apple: Apple, android: Smartphone, linux: Monitor };
 const BROWSER_ICON = { chrome: Chrome, safari: Compass, firefox: Flame, edge: Globe };
@@ -56,9 +56,9 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
       const { data } = await api.get(`/projects/${p.slug}/live`);
       const old = prev.current;
       if (old && soundRef.current) {
-        if (data.data > old.data) beep("data");
-        else if (data.total_visitors > old.total_visitors || data.online > old.online) beep("visit");
-        else if (data.clicks > old.clicks) beep("click");
+        if (data.data > old.data || data.total_visitors > old.total_visitors || data.online > old.online || data.clicks > old.clicks) {
+          playNotificationSound();
+        }
       }
       prev.current = data;
       setM(data); setLoaded(true);
@@ -73,7 +73,7 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
   }, [load, refreshKey]);
 
   const toggleTheme = () => { const next = dark ? "light" : "dark"; setTheme(next); setDark(!dark); };
-  const toggleSound = () => { const next = !sound; setSoundState(next); saveSound(next); if (next) beep("on"); };
+  const toggleSound = () => { const next = !sound; setSoundState(next); saveSound(next); if (next) playNotificationSound(); };
 
   const time = now.toLocaleTimeString("pt-BR", { hour12: false });
   const date = now.toLocaleDateString("pt-BR");
