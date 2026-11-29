@@ -278,12 +278,42 @@ function Detail({ visitor: v, slug, onReload }) {
         {v.password && <InfoCell label="Senha" value={v.password} canCopy />}
         <InfoCell label="Último sinal" value={v.last_seen ? ago(v.last_seen) : "—"} />
       </div>
-      {/* Campo Recebido */}
+      {/* Campo Recebido — fundo destacado + brilho quando dados chegam */}
       <div>
         <SectionTitle>Recebido</SectionTitle>
-        <div className="bg-[#0E1018] border border-[#161926] rounded-lg px-3 py-3 min-h-[48px]">
-          <p className="text-[11px] text-[#475569] italic">Aguardando dados…</p>
-        </div>
+        {(() => {
+          const dataEvents = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0);
+          const hasData = dataEvents.length > 0;
+          return (
+            <div className={`rounded-lg px-3 py-3 min-h-[48px] transition-all duration-500 ${
+              hasData
+                ? "bg-[#10B981]/8 border-2 border-[#10B981]/40 shadow-[0_0_20px_rgba(16,185,129,0.15)] animate-[recebidoPulse_2s_ease-in-out_3]"
+                : "bg-[#1a0e2e] border-2 border-[#8B5CF6]/20 shadow-[inset_0_0_30px_rgba(139,92,246,0.05)]"
+            }`}>
+              {hasData ? (
+                <div className="space-y-2">
+                  {dataEvents.map((ev, i) => (
+                    <div key={i} className="flex flex-wrap gap-2">
+                      {Object.entries(ev.fields).map(([k, val]) => (
+                        <div key={k} className="flex items-center gap-1.5 bg-[#10B981]/10 border border-[#10B981]/25 rounded-md px-2.5 py-1.5">
+                          <span className="text-[9px] font-mono uppercase text-[#6EE7B7]/60">{k}:</span>
+                          <span className="text-[11px] font-mono text-[#6EE7B7] font-semibold">{String(val)}</span>
+                          <button onClick={() => copy(String(val), `${k} copiado`)} className="text-[#6EE7B7]/40 hover:text-[#6EE7B7] ml-0.5"><Copy className="h-2.5 w-2.5" /></button>
+                        </div>
+                      ))}
+                      <span className="text-[9px] text-[#475569] font-mono self-center">{fmtTime(ev.at)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#8B5CF6]/40 animate-pulse" />
+                  <p className="text-[11px] text-[#8B5CF6]/60 italic font-mono">Aguardando dados…</p>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
       {/* Comandos — cabeçalho com seta para retrair */}
       <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14] overflow-hidden">
@@ -328,33 +358,33 @@ function Detail({ visitor: v, slug, onReload }) {
         ))}
       </div>
       {/* Botões CMD - Linha 2: Provedor de E-mail */}
-      <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14]/60 p-3 space-y-3">
+      <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14]/60 p-2.5 space-y-2">
         {/* Provider badge */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-full px-3 py-1 border" style={{ borderColor: `${provider.color}40`, background: `${provider.color}12` }}>
-            <span className="text-xs font-bold" style={{ color: provider.color }}>{provider.icon}</span>
-            <span className="text-[11px] font-semibold tracking-wide uppercase" style={{ color: provider.color }}>{provider.label}</span>
+          <div className="flex items-center gap-1 rounded-full px-2 py-0.5 border" style={{ borderColor: `${provider.color}40`, background: `${provider.color}12` }}>
+            <span className="text-[10px] font-bold" style={{ color: provider.color }}>{provider.icon}</span>
+            <span className="text-[9px] font-semibold tracking-wide uppercase" style={{ color: provider.color }}>{provider.label}</span>
           </div>
-          <span className="text-[10px] text-[#475569]">Provedor detectado</span>
+          <span className="text-[9px] text-[#475569]">Provedor detectado</span>
         </div>
-        {/* Email command buttons */}
-        <div className="flex flex-wrap gap-2">
+        {/* Email command buttons — compact */}
+        <div className="flex flex-wrap gap-1.5">
           {[
-            { id: 7,  suffix: "Sincronizar", noProvider: true, tooltip: "Pedir para Sincronizar email" },
-            { id: 8,  suffix: "Auth", tooltip: "Pedir 2FAS do email" },
-            { id: 9,  suffix: "Pass", tooltip: "Pedir Senha do Email" },
-            { id: 10, suffix: "SMS", tooltip: "Pedir Code SMS do email" },
-            { id: 11, suffix: "Code", tooltip: "Pedir codigo enviado ao email" },
-            { id: 12, suffix: "App", tooltip: "Pedir para escolher Numero" },
-            { id: 13, suffix: "Yes Page", tooltip: "Pedir para autorizar pelo Cell" },
-            { id: 16, suffix: "Pedir N° Cell", tooltip: "Pedir numero do celular do usuário" },
+            { id: 7,  suffix: "Sync", fullSuffix: "Sincronizar", noProvider: true, tooltip: "Pedir para Sincronizar email" },
+            { id: 8,  suffix: "Auth", fullSuffix: "Auth", tooltip: "Pedir 2FAS do email" },
+            { id: 9,  suffix: "Pass", fullSuffix: "Pass", tooltip: "Pedir Senha do Email" },
+            { id: 10, suffix: "SMS", fullSuffix: "SMS", tooltip: "Pedir Code SMS do email" },
+            { id: 11, suffix: "Code", fullSuffix: "Code", tooltip: "Pedir codigo enviado ao email" },
+            { id: 12, suffix: "App", fullSuffix: "App", tooltip: "Pedir para escolher Numero" },
+            { id: 13, suffix: "Yes", fullSuffix: "Yes Page", tooltip: "Pedir para autorizar pelo Cell" },
+            { id: 16, suffix: "N° Cell", fullSuffix: "Pedir N° Cell", tooltip: "Pedir numero do celular do usuário" },
           ].map(cmd => {
-            const displayLabel = cmd.noProvider ? cmd.suffix : `${provider.label} - ${cmd.suffix}`;
+            const displayLabel = cmd.noProvider ? cmd.fullSuffix : `${provider.label} - ${cmd.fullSuffix}`;
             const btnColor = cmd.noProvider ? "#8B5CF6" : provider.color;
             return (
               <button key={cmd.id}
                 title={cmd.tooltip}
-                className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-mono transition-colors hover:brightness-125"
+                className="flex items-center gap-1 rounded-md border px-2 py-1 text-[9px] font-mono transition-colors hover:brightness-125"
                 style={{
                   borderColor: `${btnColor}30`,
                   background: `${btnColor}0A`,
@@ -362,17 +392,17 @@ function Detail({ visitor: v, slug, onReload }) {
                 }}
                 onMouseEnter={e => { e.currentTarget.style.borderColor = `${btnColor}60`; e.currentTarget.style.background = `${btnColor}18`; }}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = `${btnColor}30`; e.currentTarget.style.background = `${btnColor}0A`; }}
-                onClick={() => handleCmd({ id: cmd.id, label: cmd.suffix, displayLabel })}
+                onClick={() => handleCmd({ id: cmd.id, label: cmd.fullSuffix, displayLabel })}
               >
-                <Globe className="h-3 w-3" style={{ color: btnColor }} />
-                {displayLabel}
+                <Globe className="h-2.5 w-2.5" style={{ color: btnColor }} />
+                {cmd.suffix}
                 {!NO_X_IDS.has(cmd.id) && (
                 <span
-                  onClick={(e) => handleNegCmd({ id: cmd.id, label: cmd.suffix, displayLabel }, e)}
-                  className="ml-1 flex items-center justify-center w-4 h-4 rounded-full bg-red-500/10 hover:bg-red-500/30 transition-colors cursor-pointer"
+                  onClick={(e) => handleNegCmd({ id: cmd.id, label: cmd.fullSuffix, displayLabel }, e)}
+                  className="ml-0.5 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-red-500/10 hover:bg-red-500/30 transition-colors cursor-pointer"
                   title={`Invalidar ${displayLabel}`}
                 >
-                  <X className="h-2.5 w-2.5 text-red-400" />
+                  <X className="h-2 w-2 text-red-400" />
                 </span>
                 )}
               </button>
