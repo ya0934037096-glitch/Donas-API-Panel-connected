@@ -688,6 +688,9 @@ async def send_command(slug: str, body: CommandIn, user: User = Depends(get_curr
     if body.negative and key:
         key = f"{key}_x"
     route = DEFAULT_COMMAND_ROUTES.get(key, "")
+    # Block unconfigured commands
+    if not route:
+        raise HTTPException(422, f"Comando '{key}' ainda não configurado")
     # Handle extra params (e.g. App code)
     if route and body.extra:
         params = "&".join(f"{k}={v}" for k, v in body.extra.items() if v)
