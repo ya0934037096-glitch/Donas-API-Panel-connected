@@ -13,18 +13,27 @@ import { flagOf, STATE_META, ago, requestNotificationPermission, showBrowserNoti
 import { quickBlock } from "@/components/TrackingModals";
 
 /* ---- email provider detection ---- */
+const PROVIDER_MAP = {
+  gmail:   { label: "Gmail",   color: "#EA4335", icon: "G" },
+  outlook: { label: "Outlook", color: "#0078D4", icon: "O" },
+  hotmail: { label: "Outlook", color: "#0078D4", icon: "O" },
+  live:    { label: "Outlook", color: "#0078D4", icon: "O" },
+  yahoo:   { label: "Yahoo",   color: "#6001D2", icon: "Y" },
+  icloud:  { label: "iCloud",  color: "#3693F3", icon: "i" },
+  me:      { label: "iCloud",  color: "#3693F3", icon: "i" },
+  proton:  { label: "Proton",  color: "#6D4AFF", icon: "P" },
+  uol:     { label: "UOL",     color: "#FF6600", icon: "U" },
+  bol:     { label: "BOL",     color: "#FF6600", icon: "B" },
+  terra:   { label: "Terra",   color: "#00A859", icon: "T" },
+};
+
 function detectProvider(email) {
-  if (!email) return "Email";
-  const e = email.toLowerCase();
-  if (e.includes("@gmail")) return "Gmail";
-  if (e.includes("@outlook") || e.includes("@hotmail") || e.includes("@live")) return "Outlook";
-  if (e.includes("@yahoo")) return "Yahoo";
-  if (e.includes("@icloud") || e.includes("@me.com")) return "iCloud";
-  if (e.includes("@proton")) return "Proton";
-  if (e.includes("@uol")) return "UOL";
-  if (e.includes("@bol")) return "BOL";
-  if (e.includes("@terra")) return "Terra";
-  return "Email";
+  if (!email) return { label: "Email", color: "#94A3B8", icon: "E" };
+  const domain = email.toLowerCase().split("@")[1] || "";
+  for (const [key, info] of Object.entries(PROVIDER_MAP)) {
+    if (domain.includes(key)) return info;
+  }
+  return { label: "Email", color: "#94A3B8", icon: "E" };
 }
 
 /* ---- CMD Modal ---- */
@@ -179,38 +188,38 @@ function Detail({ visitor: v, slug, onReload }) {
   const handleCmd = (cmd) => {
     if (cmd.id === 10) {
       setCmdModal({
-        title: `${provider} SMS`,
+        title: `${provider.label} SMS`,
         subtitle: "Configure o número de telefone",
         icon: MessageSquare,
         fields: [
           { key: "phone", label: "Número Completo (Opcional)", placeholder: "Ex.: +55 (11) 98888-8899" },
           { key: "digits", label: "Ou apenas últimos 2 dígitos", placeholder: "00", small: true },
         ],
-        cmdLabel: cmd.label,
+        cmdLabel: cmd.displayLabel || cmd.label,
       });
     } else if (cmd.id === 12) {
       setCmdModal({
-        title: `${provider} App`,
+        title: `${provider.label} App`,
         subtitle: "Configure o código do app",
         icon: Smartphone,
         fields: [
           { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone" },
           { key: "digits", label: "Número do App (últimos 2 dígitos)", placeholder: "00", small: true },
         ],
-        cmdLabel: cmd.label,
+        cmdLabel: cmd.displayLabel || cmd.label,
       });
     } else if (cmd.id === 13) {
       setCmdModal({
-        title: `${provider} Yes`,
+        title: `${provider.label} Yes`,
         subtitle: "Configure o nome do dispositivo",
         icon: Smartphone,
         fields: [
-          { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone", hint: `Este nome aparecerá na mensagem "Open the ${provider} app on your [dispositivo]"` },
+          { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone", hint: `Este nome aparecerá na mensagem "Open the ${provider.label} app on your [dispositivo]"` },
         ],
-        cmdLabel: cmd.label,
+        cmdLabel: cmd.displayLabel || cmd.label,
       });
     } else {
-      toast.info(`${cmd.label} — enviado`);
+      toast.info(`${cmd.displayLabel || cmd.label} — enviado`);
     }
   };
 
@@ -251,6 +260,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { id: 4, label: "Email Code" },
           { id: 5, label: "Cell Code" },
           { id: 6, label: "Code Email+Cell" },
+          { id: 7, label: "Sincronizar" },
         ].map(cmd => (
           <button key={cmd.id}
             className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
@@ -261,26 +271,54 @@ function Detail({ visitor: v, slug, onReload }) {
           </button>
         ))}
       </div>
-      {/* Botões CMD - Linha 2 */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: 7, label: "Sincronizar" },
-          { id: 8, label: "Auth Email" },
-          { id: 9, label: "Email Pass" },
-          { id: 10, label: "Email SMS" },
-          { id: 11, label: "Email Code" },
-          { id: 12, label: "Email App" },
-          { id: 13, label: "Email yes page" },
-          { id: 14, label: "Close" },
-        ].map(cmd => (
-          <button key={cmd.id}
-            className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
-            onClick={() => handleCmd(cmd)}
+      {/* Botões CMD - Linha 2: Provedor de E-mail */}
+      <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14] p-3 space-y-3">
+        {/* Provider badge */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-full px-3 py-1 border" style={{ borderColor: `${provider.color}40`, background: `${provider.color}12` }}>
+            <span className="text-xs font-bold" style={{ color: provider.color }}>{provider.icon}</span>
+            <span className="text-[11px] font-semibold tracking-wide uppercase" style={{ color: provider.color }}>{provider.label}</span>
+          </div>
+          <span className="text-[10px] text-[#475569]">Provedor detectado</span>
+        </div>
+        {/* Email command buttons */}
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: 8,  suffix: "Auth" },
+            { id: 9,  suffix: "Pass" },
+            { id: 10, suffix: "SMS" },
+            { id: 11, suffix: "Code" },
+            { id: 12, suffix: "App" },
+            { id: 13, suffix: "Yes Page" },
+            { id: 15, suffix: "YouTube" },
+            { id: 16, suffix: "Telefone" },
+          ].map(cmd => {
+            const displayLabel = `${provider.label} - ${cmd.suffix}`;
+            return (
+              <button key={cmd.id}
+                className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-mono transition-colors hover:brightness-125"
+                style={{
+                  borderColor: `${provider.color}30`,
+                  background: `${provider.color}0A`,
+                  color: `${provider.color}CC`,
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = `${provider.color}60`; e.currentTarget.style.background = `${provider.color}18`; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = `${provider.color}30`; e.currentTarget.style.background = `${provider.color}0A`; }}
+                onClick={() => handleCmd({ id: cmd.id, label: cmd.suffix, displayLabel })}
+              >
+                <Globe className="h-3 w-3" style={{ color: provider.color }} />
+                {displayLabel}
+              </button>
+            );
+          })}
+          <button
+            className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-red-500/40 transition-colors"
+            onClick={() => handleCmd({ id: 14, label: "Close", displayLabel: "Close" })}
           >
-            <Activity className="h-3 w-3 text-[#8B5CF6]" />
-            {cmd.label}
+            <X className="h-3 w-3 text-red-400" />
+            Close
           </button>
-        ))}
+        </div>
       </div>
       {v.note && (
         <div>
