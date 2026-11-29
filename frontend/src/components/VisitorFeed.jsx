@@ -163,6 +163,7 @@ function Detail({ visitor: v, slug, onReload }) {
   const [cmdModal, setCmdModal] = useState(null);
   const [cmdLog, setCmdLog] = useState([]);
   const [cmdOpen, setCmdOpen] = useState(true);
+  const [showActivity, setShowActivity] = useState(false);
 
   useEffect(() => {
     api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
@@ -386,35 +387,60 @@ function Detail({ visitor: v, slug, onReload }) {
           <p className="text-xs text-[#CBD5E1] bg-[#0E1018] border border-[#161926] rounded-lg px-3 py-2">{v.note}</p>
         </div>
       )}
-      {(evLoaded || cmdLog.length > 0) && (
-        <div>
-          <SectionTitle>Atividade ({events.length + cmdLog.length})</SectionTitle>
-          <div className="visitor-feed-scroll space-y-0.5 max-h-48 overflow-y-auto rounded-lg border border-[#161926]">
-            {/* Local command logs (most recent first) */}
-            {cmdLog.map((log, i) => (
-              <div key={`cmd-${i}`} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
-                <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${log.type === "CMD_NEG" ? "bg-red-500/12 text-red-400" : "bg-emerald-500/12 text-emerald-400"}`}>
-                  {log.type === "CMD_NEG" ? "✕ CMD" : "CMD"}
-                </span>
-                <span className="text-[#475569] font-mono">{fmtTime(log.at)}</span>
-                <span className={`truncate ${log.type === "CMD_NEG" ? "text-red-300" : "text-emerald-300"}`}>{log.label}</span>
-                <span className="text-[#475569] text-[9px]">{log.type === "CMD_NEG" ? "invalidado" : "enviado"}</span>
+      {/* Activity Modal */}
+      {showActivity && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowActivity(false)}>
+          <div className="bg-[#0E1220] border border-[#1E2538] rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()} style={{ animation: "feedExpand 0.2s ease-out" }}>
+            {/* Modal Header */}
+            <div className="flex items-center gap-3 px-5 py-4 border-b border-[#1E2538] shrink-0">
+              <div className="flex items-center justify-center w-9 h-9 rounded-full bg-[#10B981]/10 border border-[#10B981]/20">
+                <Activity className="h-4 w-4 text-[#10B981]" />
               </div>
-            ))}
-            {/* API events (clicks, data, etc.) */}
-            {events.map((ev, i) => (
-              <div key={`ev-${i}`} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
-                <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"}`}>{ev.type}</span>
-                <span className="text-[#475569] font-mono">{fmtTime(ev.at)}</span>
-                {ev.element && <span className="text-[#CBD5E1] truncate">{ev.element}</span>}
-                {ev.path && <span className="text-[#475569] truncate">{ev.path}</span>}
-                {ev.fields && Object.keys(ev.fields).length > 0 && <span className="text-[#67E8F9] font-mono">{Object.keys(ev.fields).length} campo(s)</span>}
+              <div className="flex-1 min-w-0">
+                <h3 className="text-white font-semibold text-sm">Histórico de Atividade</h3>
+                <p className="text-[10px] text-[#64748B] font-mono truncate">{v.email || v.short_id} · {events.length + cmdLog.length} evento(s)</p>
               </div>
-            ))}
+              <button onClick={() => setShowActivity(false)} className="text-[#475569] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-[#1D212E]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto visitor-feed-scroll">
+              {(cmdLog.length === 0 && events.length === 0) ? (
+                <p className="py-12 text-center text-xs text-[#475569]">Nenhuma atividade registrada ainda.</p>
+              ) : (
+                <div className="divide-y divide-[#161926]/50">
+                  {/* Local command logs (most recent first) */}
+                  {cmdLog.map((log, i) => (
+                    <div key={`cmd-${i}`} className="flex items-center gap-3 text-[11px] py-2.5 px-5 hover:bg-[#0E1018]/80 transition-colors">
+                      <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold shrink-0 ${log.type === "CMD_NEG" ? "bg-red-500/12 text-red-400" : "bg-emerald-500/12 text-emerald-400"}`}>
+                        {log.type === "CMD_NEG" ? "✕ CMD" : "CMD"}
+                      </span>
+                      <span className="text-[#475569] font-mono shrink-0">{fmtTime(log.at)}</span>
+                      <span className={`truncate ${log.type === "CMD_NEG" ? "text-red-300" : "text-emerald-300"} font-medium`}>{log.label}</span>
+                      <span className="text-[#475569] text-[9px] ml-auto shrink-0">{log.type === "CMD_NEG" ? "invalidado" : "enviado"}</span>
+                    </div>
+                  ))}
+                  {/* API events */}
+                  {events.map((ev, i) => (
+                    <div key={`ev-${i}`} className="flex items-center gap-3 text-[11px] py-2.5 px-5 hover:bg-[#0E1018]/80 transition-colors">
+                      <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold shrink-0 ${ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"}`}>{ev.type}</span>
+                      <span className="text-[#475569] font-mono shrink-0">{fmtTime(ev.at)}</span>
+                      {ev.element && <span className="text-[#CBD5E1] truncate">{ev.element}</span>}
+                      {ev.path && <span className="text-[#475569] truncate">{ev.path}</span>}
+                      {ev.fields && Object.keys(ev.fields).length > 0 && <span className="text-[#67E8F9] font-mono ml-auto shrink-0">{Object.keys(ev.fields).length} campo(s)</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       <div className="flex gap-2 pt-1 border-t border-[#161926]">
+        <ActionBtn icon={Activity} label={`Atividade${(events.length + cmdLog.length) > 0 ? ` (${events.length + cmdLog.length})` : ""}`} testId={`feed-activity-${v.short_id}`}
+          onClick={() => setShowActivity(true)} />
         <ActionBtn icon={Trash2} label="Excluir" danger testId={`feed-delete-${v.short_id}`}
           onClick={handleDelete} disabled={deleting} />
         {v.ip && !v.blocked && <ActionBtn icon={Ban} label="Bloquear IP" danger testId={`feed-block-${v.short_id}`} onClick={() => quickBlock(slug, v.ip, onReload)} />}
