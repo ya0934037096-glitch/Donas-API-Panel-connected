@@ -162,6 +162,7 @@ function Detail({ visitor: v, slug, onReload }) {
   const [deleting, setDeleting] = useState(false);
   const [cmdModal, setCmdModal] = useState(null);
   const [cmdLog, setCmdLog] = useState([]);
+  const [cmdOpen, setCmdOpen] = useState(true);
 
   useEffect(() => {
     api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
@@ -272,6 +273,18 @@ function Detail({ visitor: v, slug, onReload }) {
           <p className="text-[11px] text-[#475569] italic">Aguardando dados…</p>
         </div>
       </div>
+      {/* Comandos — cabeçalho com seta para retrair */}
+      <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14] overflow-hidden">
+        <button
+          onClick={() => setCmdOpen(o => !o)}
+          className="w-full flex items-center justify-between px-3 py-2 hover:bg-[#0E1220] transition-colors"
+          data-testid="cmd-collapse-toggle"
+        >
+          <span className="text-[8px] font-mono tracking-[0.2em] text-[#475569] uppercase font-bold">Comandos</span>
+          <ChevronDown className={`h-3.5 w-3.5 text-[#475569] transition-transform duration-200 ${cmdOpen ? "rotate-180" : ""}`} />
+        </button>
+        {cmdOpen && (
+          <div className="px-3 pb-3 space-y-3">
       {/* Botões CMD - Linha 1 */}
       <div className="flex flex-wrap gap-2">
         {[
@@ -303,7 +316,7 @@ function Detail({ visitor: v, slug, onReload }) {
         ))}
       </div>
       {/* Botões CMD - Linha 2: Provedor de E-mail */}
-      <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14] p-3 space-y-3">
+      <div className="rounded-xl border border-[#1E2538] bg-[#0A0D14]/60 p-3 space-y-3">
         {/* Provider badge */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 rounded-full px-3 py-1 border" style={{ borderColor: `${provider.color}40`, background: `${provider.color}12` }}>
@@ -350,6 +363,9 @@ function Detail({ visitor: v, slug, onReload }) {
             );
           })}
         </div>
+      </div>
+          </div>
+        )}
       </div>
       {v.note && (
         <div>
@@ -427,19 +443,20 @@ function ActionBtn({ icon: Icon, label, onClick, danger, testId }) {
 }
 
 /* ---- Single row ---- */
-function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
+function Row({ visitor: v, slug, expanded, onToggle, onReload, color, rowIndex }) {
   const st = STATE_META[v.state] || STATE_META.offline;
   const devInfo = DEVICE_MAP[v.device] || DEVICE_MAP.desktop;
   const DevIcon = devInfo.Icon;
   const osLabel = OS_MAP[v.os]?.label || (v.os ? v.os.charAt(0).toUpperCase() + v.os.slice(1) : "—");
   const sg = stageStyle(v.stage);
+  const isEven = rowIndex % 2 === 0;
 
   return (
-    <div data-testid={`feed-row-${v.short_id}`} className={`transition-colors ${expanded ? "bg-[#0C0E16]" : ""} mb-[6px]`}>
+    <div data-testid={`feed-row-${v.short_id}`} className={`transition-colors rounded-lg ${expanded ? "bg-[#0C0E16]" : isEven ? "bg-[#080A10]" : "bg-[#141825]"}`}>
       <button
         onClick={onToggle}
         data-testid={`feed-toggle-${v.short_id}`}
-        className={`w-full grid items-center px-4 py-4 text-left cursor-pointer transition-colors border-b border-[#111320] ${expanded ? "" : "hover:bg-[#0C0E16]/60"}`}
+        className={`w-full grid items-center px-4 py-4 text-left cursor-pointer transition-colors rounded-lg ${expanded ? "" : "hover:bg-[#1A1E2E]"}`}
         style={{ gridTemplateColumns: GRID }}
       >
         {/* 1. E-mail */}
@@ -680,12 +697,12 @@ export function VisitorFeed({ project, refreshKey }) {
       </div>
 
       {/* Rows */}
-      <div data-testid="feed-list" className="flex flex-col gap-[5px] bg-[#080A0F] py-[3px]">
-        {filtered.map(v => (
+      <div data-testid="feed-list" className="flex flex-col gap-[6px] bg-[#080A0F] py-[4px] px-[4px]">
+        {filtered.map((v, idx) => (
           <Row key={v.session_id} visitor={v} slug={project.slug} color={color}
             expanded={expandedId === v.session_id}
             onToggle={() => setExpandedId(expandedId === v.session_id ? null : v.session_id)}
-            onReload={load} />
+            onReload={load} rowIndex={idx} />
         ))}
       </div>
 

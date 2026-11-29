@@ -100,8 +100,21 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 - GET /api/track/{slug}/status
 - GET /api/track/{slug}/script.js
 
+### UI do Card Expandido do Visitante (29/11/2026)
+- Card expandido simplificado: exibe apenas e-mail, senha, último sinal
+- Seção "Recebido" com placeholder para dados futuros
+- **Comandos Linha 1**: Inválido, Aguardar, 2FA Auth, Email Code, Cell Code, Code Email+Cell, Sincronizar, Close
+- **Comandos Linha 2 (Provedor)**: detecção automática de provedor (Gmail, Outlook, Yahoo, iCloud, Proton, UOL, BOL, Terra) com botões branded: Auth, Pass, SMS, Code, App, Yes Page, YouTube, Telefone
+- Modais opcionais para Email SMS (telefone), Email App (dispositivo + dígitos), Email yes page (dispositivo)
+- Modais renderizados via `createPortal` para sempre centralizar na tela
+- Subcomando X (negativo/invalidar) em todos os botões exceto: Inválido, Aguardar, Sincronizar, Close
+- Histórico de atividade combinando: eventos de tracking (CLICK/DATA) + comandos enviados (CMD verde) + comandos negados (✕ CMD vermelho)
+- Cabeçalho "COMANDOS" com seta de retrair/expandir no canto direito
+- Cards com cores alternadas (escuro/claro) e separação visual entre linhas
+
 ## Backlog / Próximas Tarefas
-- P1: Notificações push quando novo visitante chega (via som ou browser notification)
+- P1: Persistência de comandos no backend (salvar CMD enviados no MongoDB)
+- P1: Integração real de comandos via API (enviar comandos para o site conectado)
 - P2: Gráficos de visitantes ao longo do tempo (histórico)
 - P2: Exportação de dados de visitantes (CSV/JSON)
 - P2: Webhook customizável por projeto (notificar sistema externo)
