@@ -131,8 +131,8 @@ function Detail({ visitor: v, slug, onReload }) {
       {evLoaded && events.length > 0 && (
         <div>
           <SectionTitle>Últimos Eventos ({events.length})</SectionTitle>
-          <div className="space-y-0.5 max-h-36 overflow-y-auto rounded-lg border border-[#161926]">
-            {events.slice(0, 12).map((ev, i) => (
+          <div className="visitor-feed-scroll space-y-0.5 max-h-48 overflow-y-auto rounded-lg border border-[#161926]">
+            {events.map((ev, i) => (
               <div key={i} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
                 <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"}`}>{ev.type}</span>
                 <span className="text-[#475569] font-mono">{fmtTime(ev.at)}</span>
