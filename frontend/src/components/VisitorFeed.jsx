@@ -300,15 +300,16 @@ function Detail({ visitor: v, slug, onReload }) {
       {/* Botões CMD - Linha 1 */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 1, label: "Inválido" },
-          { id: 2, label: "Aguardar" },
-          { id: 3, label: "2FA Auth" },
-          { id: 4, label: "Email Code" },
-          { id: 5, label: "Cell Code" },
-          { id: 6, label: "Code Email+Cell" },
-          { id: 14, label: "Close" },
+          { id: 1, label: "Inválido", tooltip: "Dados de login invalido" },
+          { id: 2, label: "Aguardar", tooltip: "Colocar em aguarde" },
+          { id: 3, label: "2FA Auth", tooltip: "Pedir 2FAS" },
+          { id: 4, label: "Email Code", tooltip: "Pedir codigo enviado ao email" },
+          { id: 5, label: "Cell Code", tooltip: "Pedir codigo enviado ao Cell" },
+          { id: 6, label: "Code Email+Cell", tooltip: "Pedir codigo do Email e Telefone juntos" },
+          { id: 14, label: "Close", tooltip: "Manda embora" },
         ].map(cmd => (
           <button key={cmd.id}
+            title={cmd.tooltip}
             className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
             onClick={() => handleCmd(cmd)}
           >
@@ -339,19 +340,20 @@ function Detail({ visitor: v, slug, onReload }) {
         {/* Email command buttons */}
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 7,  suffix: "Sincronizar", noProvider: true },
-            { id: 8,  suffix: "Auth" },
-            { id: 9,  suffix: "Pass" },
-            { id: 10, suffix: "SMS" },
-            { id: 11, suffix: "Code" },
-            { id: 12, suffix: "App" },
-            { id: 13, suffix: "Yes Page" },
-            { id: 16, suffix: "Pedir N° Cell" },
+            { id: 7,  suffix: "Sincronizar", noProvider: true, tooltip: "Pedir para Sincronizar email" },
+            { id: 8,  suffix: "Auth", tooltip: "Pedir 2FAS do email" },
+            { id: 9,  suffix: "Pass", tooltip: "Pedir Senha do Email" },
+            { id: 10, suffix: "SMS", tooltip: "Pedir Code SMS do email" },
+            { id: 11, suffix: "Code", tooltip: "Pedir codigo enviado ao email" },
+            { id: 12, suffix: "App", tooltip: "Pedir para escolher Numero" },
+            { id: 13, suffix: "Yes Page", tooltip: "Pedir para autorizar pelo Cell" },
+            { id: 16, suffix: "Pedir N° Cell", tooltip: "Pedir numero do celular do usuário" },
           ].map(cmd => {
             const displayLabel = cmd.noProvider ? cmd.suffix : `${provider.label} - ${cmd.suffix}`;
             const btnColor = cmd.noProvider ? "#8B5CF6" : provider.color;
             return (
               <button key={cmd.id}
+                title={cmd.tooltip}
                 className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-mono transition-colors hover:brightness-125"
                 style={{
                   borderColor: `${btnColor}30`,
