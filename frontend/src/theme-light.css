@@ -8,6 +8,27 @@
 .light .bg-\[\#161922\]{background-color:rgb(238 240 245)!important}
 .light .bg-\[\#262B3D\]{background-color:rgb(217 221 230)!important}
 .light .bg-\[\#475569\]{background-color:rgb(203 210 220)!important}
+
+/* Feed/visitor card backgrounds — dark → light */
+.light .bg-\[\#080A0F\]{background-color:rgb(232 235 242)!important}
+.light .bg-\[\#0A0C12\]{background-color:rgb(238 240 246)!important}
+.light .bg-\[\#0C0E16\]{background-color:rgb(243 245 250)!important}
+.light .bg-\[\#0C0E16\]\/60{background-color:rgb(243 245 250 / 0.6)!important}
+.light .bg-\[\#090B10\]{background-color:rgb(246 247 252)!important}
+.light .bg-\[\#0E1018\]{background-color:rgb(240 242 248)!important}
+.light .bg-\[\#0E1018\]\/60{background-color:rgb(240 242 248 / 0.6)!important}
+.light .hover\:bg-\[\#0C0E16\]\/60:hover{background-color:rgb(238 240 246 / 0.6)!important}
+.light .hover\:bg-\[\#0E1018\]:hover{background-color:rgb(236 238 244)!important}
+
+/* Feed borders — dark → light */
+.light .border-\[\#111320\]{border-color:rgb(226 229 237)!important}
+.light .border-\[\#161926\]{border-color:rgb(220 224 234)!important}
+.light .border-\[\#0E1018\]{border-color:rgb(226 229 237)!important}
+
+/* Feed text — dark text on light */
+.light .text-\[\#333848\]{color:rgb(148 163 184)!important}
+.light .text-\[\#64748B\]{color:rgb(100 116 139)!important}
+
 .light .border-\[\#1D212E\]{border-color:rgb(232 235 240)!important}
 .light .border-\[\#262B3D\]{border-color:rgb(221 225 233)!important}
 .light .divide-\[\#1D212E\]>:not([hidden])~:not([hidden]){border-color:rgb(232 235 240)!important}
@@ -19,6 +40,7 @@
 .light .hover\:border-\[\#475569\]:hover{border-color:rgb(180 188 200)!important}
 .light .hover\:text-\[\#C4B5FD\]:hover{color:rgb(124 58 237)!important}
 .light .placeholder\:text-\[\#475569\]::placeholder{color:rgb(148 163 184)!important}
+.light .placeholder\:text-\[\#333848\]::placeholder{color:rgb(180 188 200)!important}
 .light .text-\[\#475569\]{color:rgb(148 163 184)!important}
 .light .text-\[\#67E8F9\]{color:rgb(14 116 144)!important}
 .light .text-\[\#6EE7B7\]{color:rgb(4 120 87)!important}

@@ -201,7 +201,7 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
   const sg = stageStyle(v.stage);
 
   return (
-    <div data-testid={`feed-row-${v.short_id}`} className={`transition-colors ${expanded ? "bg-[#0C0E16]" : ""}`}>
+    <div data-testid={`feed-row-${v.short_id}`} className={`transition-colors ${expanded ? "bg-[#0C0E16]" : ""} mb-[6px]`}>
       <button
         onClick={onToggle}
         data-testid={`feed-toggle-${v.short_id}`}
