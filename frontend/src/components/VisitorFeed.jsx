@@ -205,7 +205,7 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
       <button
         onClick={onToggle}
         data-testid={`feed-toggle-${v.short_id}`}
-        className={`w-full grid items-center px-4 py-2.5 text-left cursor-pointer transition-colors border-b border-[#111320] ${expanded ? "" : "hover:bg-[#0C0E16]/60"}`}
+        className={`w-full grid items-center px-4 py-4 text-left cursor-pointer transition-colors border-b border-[#111320] ${expanded ? "" : "hover:bg-[#0C0E16]/60"}`}
         style={{ gridTemplateColumns: GRID }}
       >
         {/* 1. E-mail */}
@@ -446,7 +446,7 @@ export function VisitorFeed({ project, refreshKey }) {
       </div>
 
       {/* Rows */}
-      <div data-testid="feed-list">
+      <div data-testid="feed-list" className="flex flex-col gap-[5px] bg-[#080A0F] py-[3px]">
         {filtered.map(v => (
           <Row key={v.session_id} visitor={v} slug={project.slug} color={color}
             expanded={expandedId === v.session_id}
