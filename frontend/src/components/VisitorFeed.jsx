@@ -154,11 +154,14 @@ const copy = async (txt, label = "Copiado") => {
 const GRID = "minmax(120px,1.5fr) minmax(80px,1fr) 72px 80px 78px 140px 1fr 62px 110px 20px";
 
 /* ---- Expanded detail ---- */
+const NO_X_IDS = new Set([1, 7, 14]); // Inválido, Sincronizar, Close — sem X
+
 function Detail({ visitor: v, slug, onReload }) {
   const [events, setEvents] = useState([]);
   const [evLoaded, setEvLoaded] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cmdModal, setCmdModal] = useState(null);
+  const [cmdLog, setCmdLog] = useState([]);
 
   useEffect(() => {
     api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
@@ -185,7 +188,16 @@ function Detail({ visitor: v, slug, onReload }) {
 
   const provider = detectProvider(v.email);
 
+  /* log command to local activity */
+  const logCmd = (label, negative = false) => {
+    setCmdLog(prev => [
+      { type: negative ? "CMD_NEG" : "CMD", label, at: new Date().toISOString() },
+      ...prev,
+    ]);
+  };
+
   const handleCmd = (cmd) => {
+    const label = cmd.displayLabel || cmd.label;
     if (cmd.id === 10) {
       setCmdModal({
         title: `${provider.label} SMS`,
@@ -195,7 +207,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { key: "phone", label: "Número Completo (Opcional)", placeholder: "Ex.: +55 (11) 98888-8899" },
           { key: "digits", label: "Ou apenas últimos 2 dígitos", placeholder: "00", small: true },
         ],
-        cmdLabel: cmd.displayLabel || cmd.label,
+        cmdLabel: label,
       });
     } else if (cmd.id === 12) {
       setCmdModal({
@@ -206,7 +218,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone" },
           { key: "digits", label: "Número do App (últimos 2 dígitos)", placeholder: "00", small: true },
         ],
-        cmdLabel: cmd.displayLabel || cmd.label,
+        cmdLabel: label,
       });
     } else if (cmd.id === 13) {
       setCmdModal({
@@ -216,14 +228,23 @@ function Detail({ visitor: v, slug, onReload }) {
         fields: [
           { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone", hint: `Este nome aparecerá na mensagem "Open the ${provider.label} app on your [dispositivo]"` },
         ],
-        cmdLabel: cmd.displayLabel || cmd.label,
+        cmdLabel: label,
       });
     } else {
-      toast.info(`${cmd.displayLabel || cmd.label} — enviado`);
+      logCmd(label, false);
+      toast.info(`${label} — enviado`);
     }
   };
 
+  const handleNegCmd = (cmd, e) => {
+    e.stopPropagation();
+    const label = cmd.displayLabel || cmd.label;
+    logCmd(label, true);
+    toast.warning(`✕ ${label} — invalidado`);
+  };
+
   const handleCmdConfirm = (values) => {
+    logCmd(cmdModal.cmdLabel, false);
     toast.success(`${cmdModal.cmdLabel} — confirmado`, { description: Object.entries(values).filter(([,val]) => val).map(([k,val]) => `${k}: ${val}`).join(", ") || "Sem dados preenchidos" });
   };
 
@@ -268,6 +289,15 @@ function Detail({ visitor: v, slug, onReload }) {
           >
             <Activity className="h-3 w-3 text-[#8B5CF6]" />
             {cmd.label}
+            {!NO_X_IDS.has(cmd.id) && (
+              <span
+                onClick={(e) => handleNegCmd(cmd, e)}
+                className="ml-1 flex items-center justify-center w-4 h-4 rounded-full bg-red-500/10 hover:bg-red-500/30 transition-colors cursor-pointer"
+                title={`Invalidar ${cmd.label}`}
+              >
+                <X className="h-2.5 w-2.5 text-red-400" />
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -308,6 +338,13 @@ function Detail({ visitor: v, slug, onReload }) {
               >
                 <Globe className="h-3 w-3" style={{ color: provider.color }} />
                 {displayLabel}
+                <span
+                  onClick={(e) => handleNegCmd({ id: cmd.id, label: cmd.suffix, displayLabel }, e)}
+                  className="ml-1 flex items-center justify-center w-4 h-4 rounded-full bg-red-500/10 hover:bg-red-500/30 transition-colors cursor-pointer"
+                  title={`Invalidar ${displayLabel}`}
+                >
+                  <X className="h-2.5 w-2.5 text-red-400" />
+                </span>
               </button>
             );
           })}
@@ -326,12 +363,24 @@ function Detail({ visitor: v, slug, onReload }) {
           <p className="text-xs text-[#CBD5E1] bg-[#0E1018] border border-[#161926] rounded-lg px-3 py-2">{v.note}</p>
         </div>
       )}
-      {evLoaded && events.length > 0 && (
+      {(evLoaded || cmdLog.length > 0) && (
         <div>
-          <SectionTitle>Últimos Eventos ({events.length})</SectionTitle>
+          <SectionTitle>Atividade ({events.length + cmdLog.length})</SectionTitle>
           <div className="visitor-feed-scroll space-y-0.5 max-h-48 overflow-y-auto rounded-lg border border-[#161926]">
+            {/* Local command logs (most recent first) */}
+            {cmdLog.map((log, i) => (
+              <div key={`cmd-${i}`} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
+                <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${log.type === "CMD_NEG" ? "bg-red-500/12 text-red-400" : "bg-emerald-500/12 text-emerald-400"}`}>
+                  {log.type === "CMD_NEG" ? "✕ CMD" : "CMD"}
+                </span>
+                <span className="text-[#475569] font-mono">{fmtTime(log.at)}</span>
+                <span className={`truncate ${log.type === "CMD_NEG" ? "text-red-300" : "text-emerald-300"}`}>{log.label}</span>
+                <span className="text-[#475569] text-[9px]">{log.type === "CMD_NEG" ? "invalidado" : "enviado"}</span>
+              </div>
+            ))}
+            {/* API events (clicks, data, etc.) */}
             {events.map((ev, i) => (
-              <div key={i} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
+              <div key={`ev-${i}`} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
                 <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"}`}>{ev.type}</span>
                 <span className="text-[#475569] font-mono">{fmtTime(ev.at)}</span>
                 {ev.element && <span className="text-[#CBD5E1] truncate">{ev.element}</span>}
