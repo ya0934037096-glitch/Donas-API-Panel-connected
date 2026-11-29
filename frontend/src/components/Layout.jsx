@@ -118,7 +118,7 @@ export const Layout = () => {
             <Activity className="h-3.5 w-3.5 text-[#10B981]" />
           </div>
         </header>
-        <main className="px-6 lg:px-10 py-8 max-w-[1400px]"><Outlet /></main>
+        <main className="px-6 lg:px-10 py-8 w-full"><Outlet /></main>
       </div>
     </div>
   );

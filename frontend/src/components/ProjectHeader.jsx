@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Sun, Moon, Volume2, VolumeX, ShieldCheck, Globe, Ban, LogOut,
   Wifi, MousePointer2, Database, Trash2, Users,
-  Monitor, Smartphone, Apple, Chrome, Compass, Flame,
+  Monitor, Smartphone, Apple, Chrome, Compass, Flame, ChevronDown,
 } from "lucide-react";
 import { api, IMAGES } from "@/lib/api";
 import { getTheme, setTheme, getSound, setSound as saveSound, playNotificationSound, flagOf, placeOf, STATE_META } from "@/lib/prefs";
@@ -42,6 +42,7 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
   const [now, setNow] = useState(new Date());
   const [sound, setSoundState] = useState(getSound);
   const [dark, setDark] = useState(getTheme() !== "light");
+  const [headerOpen, setHeaderOpen] = useState(true);
   const prev = useRef(null);
   const soundRef = useRef(sound);
   soundRef.current = sound;
@@ -114,8 +115,18 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
         <NavItem icon={LogOut} label="Sair" onClick={onExit} danger testId="header-exit" />
       </div>
 
-      {/* cards */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+      {/* cards — com seta para retrair */}
+      <div className="panel overflow-hidden">
+        <button
+          onClick={() => setHeaderOpen(o => !o)}
+          className="w-full flex items-center justify-between px-3 py-2 hover:bg-[#0E1220] transition-colors"
+          data-testid="header-collapse-toggle"
+        >
+          <span className="text-[8px] font-mono tracking-[0.2em] text-[#475569] uppercase font-bold">Resumo do Projeto</span>
+          <ChevronDown className={`h-3.5 w-3.5 text-[#475569] transition-transform duration-200 ${headerOpen ? "rotate-180" : ""}`} />
+        </button>
+        {headerOpen && (
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 p-2.5">
         {/* visitantes */}
         <StatCard testId="card-visitors">
           <div className="flex items-center justify-between">
@@ -210,6 +221,8 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
             <p className="flex-1 flex items-center justify-center text-[11px] text-[#64748B] py-3" data-testid="access-empty">Nenhum acesso ainda</p>
           )}
         </StatCard>
+      </div>
+        )}
       </div>
     </div>
   );
