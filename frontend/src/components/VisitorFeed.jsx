@@ -154,7 +154,7 @@ const copy = async (txt, label = "Copiado") => {
 const GRID = "minmax(120px,1.5fr) minmax(80px,1fr) 72px 80px 78px 140px 1fr 62px 110px 20px";
 
 /* ---- Expanded detail ---- */
-const NO_X_IDS = new Set([1, 7, 14]); // Inválido, Sincronizar, Close — sem X
+const NO_X_IDS = new Set([1, 2, 7, 14]); // Inválido, Aguardar, Sincronizar, Close — sem X
 
 function Detail({ visitor: v, slug, onReload }) {
   const [events, setEvents] = useState([]);
