@@ -634,8 +634,8 @@ DEFAULT_COMMAND_ROUTES: dict[str, str] = {
     "pass_x":             "/logging-into-email-invalid",
     "app":                "/email-app",          # + ?code=XX via extra
     "app_x":              "/email-app-invalid",
-    "sms":                "",                    # to be added
-    "sms_x":              "",
+    "sms":                "/code-email-tell",
+    "sms_x":              "/invalid-code-email-tell",
     "code":               "",
     "code_x":             "",
     "yes_page":           "",
