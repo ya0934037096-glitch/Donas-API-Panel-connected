@@ -98,37 +98,11 @@ function Detail({ visitor: v, slug, onReload }) {
 
   return (
     <div className="bg-[#090B10] border-t border-[#161926] px-5 py-4 space-y-4" style={{ animation: "feedExpand 0.25s ease-out" }}>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
         {v.email && <InfoCell label="E-mail" value={v.email} canCopy />}
         {v.password && <InfoCell label="Senha" value={v.password} canCopy />}
-        <InfoCell label="Dispositivo" value={device} />
-        <InfoCell label="Sistema" value={os} />
-        <InfoCell label="Navegador" value={browser} />
-        <InfoCell label="IP" value={v.ip || "—"} canCopy />
-        <InfoCell label="Primeira visita" value={fmtDateTime(v.first_seen)} />
         <InfoCell label="Último sinal" value={v.last_seen ? ago(v.last_seen) : "—"} />
-        {v.referrer && <InfoCell label="Referrer" value={v.referrer} />}
-        {v.language && <InfoCell label="Idioma" value={v.language} />}
-        {v.screen && <InfoCell label="Resolução" value={v.screen} />}
-        {v.name && <InfoCell label="Nome" value={v.name} />}
-        {v.user_agent && <InfoCell label="User Agent" value={v.user_agent} span2 />}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <StatChip icon={Eye} label="Visitas" value={v.visits || 0} />
-        <StatChip icon={MousePointer2} label="Clicks" value={v.clicks || 0} color="#C4B5FD" />
-        <StatChip icon={Database} label="Dados" value={v.data_count || v.data || 0} color="#67E8F9" />
-        <StatChip icon={FileText} label="Páginas" value={v.pages?.length || 0} color="#FCD34D" />
-      </div>
-      {v.pages?.length > 0 && (
-        <div>
-          <SectionTitle>Páginas Visitadas</SectionTitle>
-          <div className="flex flex-wrap gap-1.5">
-            {v.pages.map((pg, i) => (
-              <span key={i} className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#0E1018] border border-[#161926] text-[#94A3B8]">{pg}</span>
-            ))}
-          </div>
-        </div>
-      )}
       {v.note && (
         <div>
           <SectionTitle>Observação</SectionTitle>
