@@ -103,6 +103,25 @@ function Detail({ visitor: v, slug, onReload }) {
         {v.password && <InfoCell label="Senha" value={v.password} canCopy />}
         <InfoCell label="Último sinal" value={v.last_seen ? ago(v.last_seen) : "—"} />
       </div>
+      {/* Campo Recebido */}
+      <div>
+        <SectionTitle>Recebido</SectionTitle>
+        <div className="bg-[#0E1018] border border-[#161926] rounded-lg px-3 py-3 min-h-[48px]">
+          <p className="text-[11px] text-[#475569] italic">Aguardando dados…</p>
+        </div>
+      </div>
+      {/* Botões CMD */}
+      <div className="flex flex-wrap gap-2">
+        {[1,2,3,4,5,6,7,8,9,10].map(n => (
+          <button key={n}
+            className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
+            onClick={() => toast.info(`CMD ${n} — será configurado`)}
+          >
+            <Activity className="h-3 w-3 text-[#8B5CF6]" />
+            CMD {n}
+          </button>
+        ))}
+      </div>
       {v.note && (
         <div>
           <SectionTitle>Observação</SectionTitle>
