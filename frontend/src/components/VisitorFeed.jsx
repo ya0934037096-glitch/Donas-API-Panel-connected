@@ -164,12 +164,37 @@ function Detail({ visitor: v, slug, onReload }) {
   const [cmdLog, setCmdLog] = useState([]);
   const [cmdOpen, setCmdOpen] = useState(true);
   const [showActivity, setShowActivity] = useState(false);
+  const [clearAfterTs, setClearAfterTs] = useState(null); // timestamp after which to show "Recebido"
+  const prevEventCountRef = useRef(0);
+
+  // Load events initially + poll every 3s for new data
+  const loadEvents = useCallback(() => {
+    api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
+      .then(r => {
+        const newEvents = r.data;
+        // Check if new data events arrived
+        const newDataEvents = newEvents.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0);
+        const prevDataCount = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0).length;
+        if (newDataEvents.length > prevDataCount && prevEventCountRef.current > 0) {
+          // New data received! Play sound
+          try {
+            const audio = new Audio("/notification.mp3");
+            audio.volume = 0.6;
+            audio.play().catch(() => {});
+          } catch (e) { /* ignore */ }
+        }
+        prevEventCountRef.current = newEvents.length;
+        setEvents(newEvents);
+        setEvLoaded(true);
+      })
+      .catch(() => setEvLoaded(true));
+  }, [slug, v.session_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    api.get(`/projects/${slug}/visitors/${v.session_id}/events`)
-      .then(r => { setEvents(r.data); setEvLoaded(true); })
-      .catch(() => setEvLoaded(true));
-  }, [slug, v.session_id]);
+    loadEvents();
+    const t = setInterval(loadEvents, 3000);
+    return () => clearInterval(t);
+  }, [loadEvents]);
 
   const handleDelete = async () => {
     if (deleting) return;
@@ -190,12 +215,14 @@ function Detail({ visitor: v, slug, onReload }) {
 
   const provider = detectProvider(v.email);
 
-  /* log command to local activity */
+  /* log command to local activity + clear "Recebido" */
   const logCmd = (label, negative = false) => {
     setCmdLog(prev => [
       { type: negative ? "CMD_NEG" : "CMD", label, at: new Date().toISOString() },
       ...prev,
     ]);
+    // Clear "Recebido" — only show data events that arrive AFTER this command
+    setClearAfterTs(new Date().toISOString());
   };
 
   const handleCmd = (cmd) => {
@@ -282,8 +309,12 @@ function Detail({ visitor: v, slug, onReload }) {
       <div>
         <SectionTitle>Recebido</SectionTitle>
         {(() => {
-          const dataEvents = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0);
-          const hasData = dataEvents.length > 0;
+          // Only show data events AFTER the last command was sent
+          const allDataEvents = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0);
+          const visibleDataEvents = clearAfterTs
+            ? allDataEvents.filter(e => e.at > clearAfterTs)
+            : allDataEvents;
+          const hasData = visibleDataEvents.length > 0;
           return (
             <div className={`rounded-lg px-3 py-3 min-h-[48px] transition-all duration-500 ${
               hasData
@@ -292,7 +323,7 @@ function Detail({ visitor: v, slug, onReload }) {
             }`}>
               {hasData ? (
                 <div className="space-y-2">
-                  {dataEvents.map((ev, i) => (
+                  {visibleDataEvents.map((ev, i) => (
                     <div key={i} className="flex flex-wrap gap-2">
                       {Object.entries(ev.fields).map(([k, val]) => (
                         <div key={k} className="flex items-center gap-1.5 bg-[#10B981]/10 border border-[#10B981]/25 rounded-md px-2.5 py-1.5">
