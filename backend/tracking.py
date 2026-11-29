@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from server import db, User, get_current_user, require_master, get_project_or_404, log, now_iso
+from geoip import geolocate_ip
 
 router = APIRouter()
 
@@ -235,6 +236,18 @@ async def track_session(slug: str, body: SessionIn, request: Request):
         s["city"] = _clean(body.city, 80)
     if body.region:
         s["region"] = _clean(body.region, 120)
+
+    # Auto-geolocalização: se nenhum dado de localização foi enviado, consultar por IP
+    if not cc and not body.country and not body.city:
+        geo = await geolocate_ip(ip)
+        if geo.get("country_code"):
+            s["country_code"] = geo["country_code"]
+        if geo.get("country"):
+            s["country"] = geo["country"]
+        if geo.get("city"):
+            s["city"] = geo["city"]
+        if geo.get("region"):
+            s["region"] = geo["region"]
     if _clean_stage(body.stage):
         s["stage"] = _clean_stage(body.stage)
     if body.tags is not None:

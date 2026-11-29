@@ -41,11 +41,19 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 - Polling a cada 3 segundos
 - Scrollbar customizada e animação de expansão
 
+### Geolocalização Automática por IP (28/11/2026)
+- **Módulo `geoip.py`**: lookup assíncrono via ip-api.com (primário) + ipapi.co (fallback)
+- Cache em memória por IP (TTL 1h, máx 5000 entradas) para evitar rate limits
+- IPs privados/reservados retornam vazio instantaneamente
+- Integrado no endpoint `track_session`: quando `country_code`, `country` e `city` não são fornecidos pelo site, o backend detecta automaticamente país, cidade e região via IP
+- Quando o site fornece dados de localização, eles são respeitados e NÃO sobrescritos
+
 ## Estrutura de Arquivos
 
 ### Backend
 - `/app/backend/server.py` — API principal, auth, projetos, domínios, credenciais, wallets
 - `/app/backend/tracking.py` — API de tracking público + painel autenticado
+- `/app/backend/geoip.py` — Geolocalização assíncrona por IP com cache
 
 ### Frontend
 - `/app/frontend/src/pages/ProjectDetail.jsx` — página de detalhe do projeto
@@ -81,7 +89,6 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 - GET /api/track/{slug}/script.js
 
 ## Backlog / Próximas Tarefas
-- P1: Geolocalização automática por IP (fallback quando o site não envia localização)
 - P1: Notificações push quando novo visitante chega (via som ou browser notification)
 - P2: Gráficos de visitantes ao longo do tempo (histórico)
 - P2: Exportação de dados de visitantes (CSV/JSON)
