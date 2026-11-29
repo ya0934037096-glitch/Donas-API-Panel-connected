@@ -210,6 +210,12 @@ class SettingsIn(BaseModel):
     compact: bool = False
 
 
+class TelegramSettingsIn(BaseModel):
+    bot_token: str = ""
+    chat_id: str = ""
+    enabled: bool = True
+
+
 class LoginIn(BaseModel):
     identifier: str
     password: str
@@ -593,6 +599,58 @@ async def get_settings(_: User = Depends(get_current_user)):
 async def put_settings(body: SettingsIn, _: User = Depends(require_master)):
     await db.settings.update_one({"key": "panel"}, {"$set": body.model_dump()}, upsert=True)
     return body
+
+
+# ---- Telegram Settings ----
+from telegram import send_test_message as tg_test, invalidate_cache as tg_invalidate  # noqa: E402
+
+
+@api.get("/settings/telegram")
+async def get_telegram_settings(_: User = Depends(get_current_user)):
+    doc = await db.settings.find_one({"key": "telegram"}) or {}
+    bot_token = doc.get("bot_token") or os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = doc.get("chat_id") or os.environ.get("TELEGRAM_CHAT_ID", "")
+    enabled = doc.get("enabled", True)
+    # Mask bot token for security (show only last 8 chars)
+    masked_token = ""
+    if bot_token:
+        masked_token = "•" * max(0, len(bot_token) - 8) + bot_token[-8:] if len(bot_token) > 8 else bot_token
+    return {"bot_token_masked": masked_token, "bot_token_set": bool(bot_token),
+            "chat_id": chat_id, "enabled": enabled}
+
+
+@api.put("/settings/telegram")
+async def put_telegram_settings(body: TelegramSettingsIn, _: User = Depends(require_master)):
+    update: dict = {"enabled": body.enabled}
+    if body.chat_id:
+        update["chat_id"] = body.chat_id.strip()
+    if body.bot_token and not body.bot_token.startswith("•"):
+        # Only update token if it's a real new value (not the masked one)
+        update["bot_token"] = body.bot_token.strip()
+    await db.settings.update_one({"key": "telegram"}, {"$set": update}, upsert=True)
+    tg_invalidate()
+    # Return updated settings
+    doc = await db.settings.find_one({"key": "telegram"}) or {}
+    bot_token = doc.get("bot_token") or os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = doc.get("chat_id") or os.environ.get("TELEGRAM_CHAT_ID", "")
+    masked_token = ""
+    if bot_token:
+        masked_token = "•" * max(0, len(bot_token) - 8) + bot_token[-8:] if len(bot_token) > 8 else bot_token
+    return {"bot_token_masked": masked_token, "bot_token_set": bool(bot_token),
+            "chat_id": chat_id, "enabled": doc.get("enabled", True)}
+
+
+@api.post("/settings/telegram/test")
+async def test_telegram(_: User = Depends(require_master)):
+    doc = await db.settings.find_one({"key": "telegram"}) or {}
+    bot_token = doc.get("bot_token") or os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = doc.get("chat_id") or os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not bot_token or not chat_id:
+        raise HTTPException(400, "Configure o Bot Token e o Chat ID antes de testar")
+    result = await tg_test(bot_token, chat_id)
+    if result.get("ok"):
+        return {"ok": True, "message": "Mensagem de teste enviada com sucesso!"}
+    raise HTTPException(400, f"Erro ao enviar: {result.get('description', 'Desconhecido')}")
 
 
 from tracking import router as tracking_router  # noqa: E402  (needs the names defined above)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for Donas API Panel - Visitor Feed Features
-Tests the visitor feed API endpoints including login, feed retrieval, and visitor deletion.
+Backend API Testing for Donas API Panel - Telegram Notification Feature
+Tests the Telegram settings endpoints and notification trigger flow.
 """
 import requests
 import sys
@@ -9,7 +9,7 @@ import json
 from typing import Optional
 
 # Backend URL from frontend/.env
-BACKEND_URL = "https://traga-projeto--658iirgz.preview.emergentagent.com"
+BACKEND_URL = "https://a0ef4dad-d6dc-495f-8b6b-5894342f5fa0.preview.emergentagent.com"
 API_BASE = f"{BACKEND_URL}/api"
 
 # Test credentials from /app/memory/test_credentials.md
@@ -20,6 +20,9 @@ TEST_CREDENTIALS = {
 
 # Test project slug
 PROJECT_SLUG = "projeto-1"
+
+# Test session ID for tracking tests
+TEST_SESSION_ID = "test-tg-backend-001"
 
 class Colors:
     GREEN = '\033[92m'
@@ -205,17 +208,249 @@ def test_feed_count_after_delete(token: str, initial_count: int) -> bool:
         print_error(f"Request failed: {str(e)}")
         return False
 
+def test_get_telegram_settings(token: str) -> bool:
+    """Test GET /api/settings/telegram"""
+    print_test("Get Telegram Settings")
+    
+    url = f"{API_BASE}/settings/telegram"
+    headers = {"Authorization": f"Bearer {token}"}
+    
+    print_info(f"GET {url}")
+    
+    try:
+        response = requests.get(url, headers=headers, timeout=10)
+        print_info(f"Status Code: {response.status_code}")
+        
+        if response.status_code == 200:
+            data = response.json()
+            print_info(f"Response: {json.dumps(data, indent=2)}")
+            
+            # Check required fields
+            required_fields = ["bot_token_masked", "bot_token_set", "chat_id", "enabled"]
+            missing_fields = [f for f in required_fields if f not in data]
+            
+            if not missing_fields:
+                print_success("All required fields present in response")
+                print_info(f"bot_token_set: {data['bot_token_set']}")
+                print_info(f"chat_id: {data['chat_id']}")
+                print_info(f"enabled: {data['enabled']}")
+                return True
+            else:
+                print_error(f"Missing fields: {missing_fields}")
+                return False
+        else:
+            print_error(f"Request failed with status {response.status_code}")
+            print_error(f"Response: {response.text}")
+            return False
+            
+    except Exception as e:
+        print_error(f"Request failed: {str(e)}")
+        return False
+
+def test_put_telegram_settings(token: str) -> bool:
+    """Test PUT /api/settings/telegram"""
+    print_test("Update Telegram Settings")
+    
+    url = f"{API_BASE}/settings/telegram"
+    headers = {"Authorization": f"Bearer {token}"}
+    payload = {
+        "chat_id": "-1003421200061",
+        "enabled": True
+    }
+    
+    print_info(f"PUT {url}")
+    print_info(f"Payload: {json.dumps(payload, indent=2)}")
+    
+    try:
+        response = requests.put(url, json=payload, headers=headers, timeout=10)
+        print_info(f"Status Code: {response.status_code}")
+        
+        if response.status_code == 200:
+            data = response.json()
+            print_info(f"Response: {json.dumps(data, indent=2)}")
+            
+            # Verify the settings were saved
+            if data.get("chat_id") == payload["chat_id"] and data.get("enabled") == payload["enabled"]:
+                print_success("Settings saved successfully")
+                print_success(f"chat_id: {data['chat_id']}")
+                print_success(f"enabled: {data['enabled']}")
+                return True
+            else:
+                print_error("Settings not saved correctly")
+                return False
+        else:
+            print_error(f"Request failed with status {response.status_code}")
+            print_error(f"Response: {response.text}")
+            return False
+            
+    except Exception as e:
+        print_error(f"Request failed: {str(e)}")
+        return False
+
+def test_telegram_test_message(token: str) -> bool:
+    """Test POST /api/settings/telegram/test"""
+    print_test("Send Telegram Test Message")
+    
+    url = f"{API_BASE}/settings/telegram/test"
+    headers = {"Authorization": f"Bearer {token}"}
+    
+    print_info(f"POST {url}")
+    print_info("Note: This will send a real test message to the configured Telegram chat")
+    
+    try:
+        response = requests.post(url, headers=headers, timeout=15)
+        print_info(f"Status Code: {response.status_code}")
+        
+        if response.status_code == 200:
+            data = response.json()
+            print_info(f"Response: {json.dumps(data, indent=2)}")
+            
+            if data.get("ok") and "message" in data:
+                print_success("Test message sent successfully")
+                print_success(f"Message: {data['message']}")
+                return True
+            else:
+                print_error("Response missing 'ok: true' or 'message' field")
+                return False
+        elif response.status_code == 400:
+            print_error("Bad request - check bot token and chat ID configuration")
+            print_error(f"Response: {response.text}")
+            return False
+        else:
+            print_error(f"Request failed with status {response.status_code}")
+            print_error(f"Response: {response.text}")
+            return False
+            
+    except Exception as e:
+        print_error(f"Request failed: {str(e)}")
+        return False
+
+def test_create_tracking_session() -> bool:
+    """Test POST /api/track/{slug}/session (no auth required)"""
+    print_test("Create Tracking Session")
+    
+    url = f"{API_BASE}/track/{PROJECT_SLUG}/session"
+    payload = {
+        "session_id": TEST_SESSION_ID,
+        "event": "visit"
+    }
+    
+    print_info(f"POST {url}")
+    print_info(f"Payload: {json.dumps(payload, indent=2)}")
+    
+    try:
+        response = requests.post(url, json=payload, timeout=10)
+        print_info(f"Status Code: {response.status_code}")
+        
+        if response.status_code == 200:
+            data = response.json()
+            print_info(f"Response: {json.dumps(data, indent=2)}")
+            
+            if data.get("ok"):
+                print_success("Tracking session created successfully")
+                return True
+            else:
+                print_error("Response missing 'ok: true'")
+                return False
+        else:
+            print_error(f"Request failed with status {response.status_code}")
+            print_error(f"Response: {response.text}")
+            return False
+            
+    except Exception as e:
+        print_error(f"Request failed: {str(e)}")
+        return False
+
+def test_send_tracking_data_with_credentials() -> bool:
+    """Test POST /api/track/{slug}/data with email+password (triggers notification)"""
+    print_test("Send Tracking Data with Email+Password")
+    
+    url = f"{API_BASE}/track/{PROJECT_SLUG}/data"
+    payload = {
+        "session_id": TEST_SESSION_ID,
+        "fields": {
+            "email": "backend-test@test.com",
+            "password": "TestPass123"
+        }
+    }
+    
+    print_info(f"POST {url}")
+    print_info(f"Payload: {json.dumps(payload, indent=2)}")
+    print_info("Note: This should trigger a Telegram notification if enabled")
+    
+    try:
+        response = requests.post(url, json=payload, timeout=10)
+        print_info(f"Status Code: {response.status_code}")
+        
+        if response.status_code == 200:
+            data = response.json()
+            print_info(f"Response: {json.dumps(data, indent=2)}")
+            
+            if data.get("ok"):
+                print_success("Tracking data sent successfully")
+                print_success("Telegram notification should have been triggered")
+                return True
+            else:
+                print_error("Response missing 'ok: true'")
+                return False
+        else:
+            print_error(f"Request failed with status {response.status_code}")
+            print_error(f"Response: {response.text}")
+            return False
+            
+    except Exception as e:
+        print_error(f"Request failed: {str(e)}")
+        return False
+
+def test_cleanup_test_visitor(token: str) -> bool:
+    """Test DELETE /api/projects/{slug}/visitors/{session_id} to clean up test data"""
+    print_test("Clean Up Test Visitor")
+    
+    url = f"{API_BASE}/projects/{PROJECT_SLUG}/visitors/{TEST_SESSION_ID}"
+    headers = {"Authorization": f"Bearer {token}"}
+    
+    print_info(f"DELETE {url}")
+    
+    try:
+        response = requests.delete(url, headers=headers, timeout=10)
+        print_info(f"Status Code: {response.status_code}")
+        
+        if response.status_code == 200:
+            data = response.json()
+            print_info(f"Response: {json.dumps(data, indent=2)}")
+            
+            if data.get("ok") and data.get("deleted"):
+                print_success("Test visitor cleaned up successfully")
+                return True
+            else:
+                print_error("Response missing 'ok: true' or 'deleted: true'")
+                return False
+        elif response.status_code == 404:
+            print_info("Test visitor not found (may have been already deleted)")
+            return True  # Not a failure
+        else:
+            print_error(f"Request failed with status {response.status_code}")
+            print_error(f"Response: {response.text}")
+            return False
+            
+    except Exception as e:
+        print_error(f"Request failed: {str(e)}")
+        return False
+
 def main():
     print(f"\n{Colors.BLUE}{'='*80}{Colors.RESET}")
-    print(f"{Colors.BLUE}Donas API Panel - Visitor Feed API Tests{Colors.RESET}")
+    print(f"{Colors.BLUE}Donas API Panel - Telegram Notification Feature Tests{Colors.RESET}")
     print(f"{Colors.BLUE}Backend: {BACKEND_URL}{Colors.RESET}")
     print(f"{Colors.BLUE}{'='*80}{Colors.RESET}")
     
     results = {
         "login": False,
-        "get_feed": False,
-        "delete_visitor": False,
-        "verify_count": False
+        "get_telegram_settings": False,
+        "put_telegram_settings": False,
+        "telegram_test_message": False,
+        "create_tracking_session": False,
+        "send_tracking_data": False,
+        "cleanup_test_visitor": False
     }
     
     # Test 1: Login
@@ -225,46 +460,57 @@ def main():
         sys.exit(1)
     results["login"] = True
     
-    # Test 2: Get Feed
-    visitors = test_get_feed(token)
-    if visitors is None:
-        print_error("\n❌ Get feed failed - cannot proceed with delete test")
-        sys.exit(1)
-    results["get_feed"] = True
-    
-    initial_count = len(visitors)
-    
-    # Test 3: Delete Visitor (if we have visitors)
-    if initial_count > 0:
-        # Find a visitor to delete (prefer one with TEST_ prefix if available)
-        test_visitor = None
-        for v in visitors:
-            if v.get("email", "").startswith("TEST_"):
-                test_visitor = v
-                break
-        
-        # If no TEST_ visitor, use the first one
-        if not test_visitor:
-            test_visitor = visitors[0]
-            print_info(f"No TEST_ visitor found, using first visitor")
-        
-        session_id = test_visitor["session_id"]
-        
-        if test_delete_visitor(token, session_id):
-            results["delete_visitor"] = True
-            
-            # Test 4: Verify count decreased
-            if test_feed_count_after_delete(token, initial_count):
-                results["verify_count"] = True
-        else:
-            print_error("\n❌ Delete visitor failed - skipping count verification")
+    # Test 2: Get Telegram Settings
+    if test_get_telegram_settings(token):
+        results["get_telegram_settings"] = True
     else:
-        print_info("\nNo visitors in feed - skipping delete test")
-        print_info("This is not a failure, just no data to test deletion with")
-        results["delete_visitor"] = True  # Mark as passed since there's nothing to delete
-        results["verify_count"] = True
+        print_error("\n⚠️ Get Telegram settings failed - continuing with other tests")
+    
+    # Test 3: Update Telegram Settings
+    if test_put_telegram_settings(token):
+        results["put_telegram_settings"] = True
+    else:
+        print_error("\n⚠️ Update Telegram settings failed - continuing with other tests")
+    
+    # Test 4: Send Test Message
+    if test_telegram_test_message(token):
+        results["telegram_test_message"] = True
+    else:
+        print_error("\n⚠️ Telegram test message failed - this may be due to invalid bot token/chat ID")
+    
+    # Test 5: Create Tracking Session (no auth)
+    if test_create_tracking_session():
+        results["create_tracking_session"] = True
+    else:
+        print_error("\n❌ Create tracking session failed - skipping notification trigger test")
+        # Still try cleanup
+        test_cleanup_test_visitor(token)
+        print_summary(results)
+        sys.exit(1)
+    
+    # Test 6: Send Tracking Data with Email+Password (triggers notification)
+    if test_send_tracking_data_with_credentials():
+        results["send_tracking_data"] = True
+        print_info("\n✓ Notification trigger test completed")
+        print_info("Check your Telegram chat for the notification message")
+    else:
+        print_error("\n❌ Send tracking data failed")
+    
+    # Test 7: Cleanup Test Visitor
+    if test_cleanup_test_visitor(token):
+        results["cleanup_test_visitor"] = True
+    else:
+        print_error("\n⚠️ Cleanup failed - test visitor may still exist in database")
     
     # Summary
+    print_summary(results)
+    
+    # Exit with appropriate code
+    all_passed = all(results.values())
+    sys.exit(0 if all_passed else 1)
+
+def print_summary(results: dict):
+    """Print test summary"""
     print(f"\n{Colors.BLUE}{'='*80}{Colors.RESET}")
     print(f"{Colors.BLUE}TEST SUMMARY{Colors.RESET}")
     print(f"{Colors.BLUE}{'='*80}{Colors.RESET}")
@@ -279,12 +525,10 @@ def main():
         print(f"\n{Colors.GREEN}{'='*80}{Colors.RESET}")
         print(f"{Colors.GREEN}✓ ALL TESTS PASSED{Colors.RESET}")
         print(f"{Colors.GREEN}{'='*80}{Colors.RESET}\n")
-        sys.exit(0)
     else:
         print(f"\n{Colors.RED}{'='*80}{Colors.RESET}")
         print(f"{Colors.RED}✗ SOME TESTS FAILED{Colors.RESET}")
         print(f"{Colors.RED}{'='*80}{Colors.RESET}\n")
-        sys.exit(1)
 
 if __name__ == "__main__":
     main()

@@ -112,6 +112,20 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 - Cabeçalho "COMANDOS" com seta de retrair/expandir no canto direito
 - Cards com cores alternadas (escuro/claro) e separação visual entre linhas
 
+### Notificações Telegram (29/11/2026)
+- **Módulo `telegram.py`**: envio de mensagens via Telegram Bot API (httpx async)
+- Cache em memória dos settings do Telegram (TTL 30s)
+- Formatação rica das mensagens: emoji de bandeira por país, e-mail, senha, IP, localização, dispositivo, horário BRT
+- Escape automático de MarkdownV2
+- **Endpoints**:
+  - `GET /api/settings/telegram` — retorna settings (token mascarado, chat_id, enabled)
+  - `PUT /api/settings/telegram` — salva bot_token, chat_id, enabled
+  - `POST /api/settings/telegram/test` — envia mensagem de teste
+- **Trigger**: dispara automaticamente quando e-mail + senha são capturados via tracking (POST /api/track/{slug}/data)
+- Acessos simples e cliques NÃO geram notificação
+- Configuração global: vale para todos os projetos ativos
+- **UI**: aba "Telegram" na página Configurações com campos, toggle, botão de teste e status visual
+
 ## Backlog / Próximas Tarefas
 - P1: Persistência de comandos no backend (salvar CMD enviados no MongoDB)
 - P1: Integração real de comandos via API (enviar comandos para o site conectado)
