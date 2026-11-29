@@ -48,6 +48,17 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 - Integrado no endpoint `track_session`: quando `country_code`, `country` e `city` não são fornecidos pelo site, o backend detecta automaticamente país, cidade e região via IP
 - Quando o site fornece dados de localização, eles são respeitados e NÃO sobrescritos
 
+### Gráfico de Tráfego no Dashboard (29/11/2026)
+- **Endpoint `GET /api/dashboard/analytics`**: agrega visitantes, clicks e dados por dia (últimos N dias) em todos os projetos
+- **Componente `TrafficChart`**: gráfico de área (Recharts) com 3 séries (Visitantes, Clicks, Dados)
+- Cards de totais, seletor de período (7d/14d/30d), tooltip customizado, gradientes
+- Integrado na página Dashboard entre os KPIs e a seção de Projetos
+
+### Correção de Alinhamento do Feed (29/11/2026)
+- Reescrito layout do VisitorFeed usando CSS Grid com colunas fixas (`grid-template-columns`)
+- Todas as colunas (ID, Status, Aparelho, Sistema, IP, Localização, Hora, Tags, Etapa) perfeitamente alinhadas
+- Header e linhas compartilham o mesmo template de grid
+
 ## Estrutura de Arquivos
 
 ### Backend
@@ -57,7 +68,8 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 
 ### Frontend
 - `/app/frontend/src/pages/ProjectDetail.jsx` — página de detalhe do projeto
-- `/app/frontend/src/components/VisitorFeed.jsx` — feed profissional de visitantes
+- `/app/frontend/src/components/TrafficChart.jsx` — gráfico de tráfego geral (Recharts)
+- `/app/frontend/src/components/VisitorFeed.jsx` — feed profissional de visitantes (CSS Grid)
 - `/app/frontend/src/components/ProjectHeader.jsx` — header com cards de resumo
 - `/app/frontend/src/components/TrackingModals.jsx` — modais de visitantes, clicks, dados, bloqueio
 - `/app/frontend/src/lib/prefs.js` — helpers (tema, som, bandeiras, estados)

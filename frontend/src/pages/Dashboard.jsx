@@ -6,6 +6,7 @@ import { useProjects } from "@/context/ProjectsContext";
 import { api, IMAGES } from "@/lib/api";
 import { ProjectCard, NewProjectCard } from "@/components/ProjectCard";
 import { ActivityList } from "@/components/ActivityList";
+import { TrafficChart } from "@/components/TrafficChart";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -55,6 +56,8 @@ export default function Dashboard() {
         <Kpi id="kpi-latency" icon={Gauge} label="Latência média" value="42ms" sub="−6ms nas últimas 24h" delay={200} example />
         <Kpi id="kpi-requests" icon={Radio} label="Requisições" value="2,4M" sub="+12% no mês" delay={260} example />
       </section>
+
+      <TrafficChart />
 
       <section className="space-y-4">
         <div className="flex items-end justify-between">

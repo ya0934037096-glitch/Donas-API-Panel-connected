@@ -12,10 +12,10 @@ import { quickBlock } from "@/components/TrackingModals";
 
 /* ---- constants ---- */
 const OS_MAP = {
-  windows: { label: "Windows", short: "Win" },
-  apple: { label: "macOS", short: "Mac" },
-  android: { label: "Android", short: "And" },
-  linux: { label: "Linux", short: "Lin" },
+  windows: { label: "Windows" },
+  apple: { label: "macOS" },
+  android: { label: "Android" },
+  linux: { label: "Linux" },
 };
 
 const DEVICE_MAP = {
@@ -33,18 +33,13 @@ function stageStyle(s) {
   const k = (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return STAGE_STYLES[k] || { bg: "#A855F718", text: "#A855F7", border: "#A855F730", icon: "dot" };
 }
-
-function stageLabel(s) {
-  if (!s) return "";
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+function stageLabel(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
 
 function fmtTime(iso) {
   if (!iso) return "—";
   try { return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }); }
   catch { return "—"; }
 }
-
 function fmtDateTime(iso) {
   if (!iso) return "—";
   try { return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }); }
@@ -64,6 +59,12 @@ const copy = async (txt, label = "Copiado") => {
   catch { toast.error("Não foi possível copiar"); }
 };
 
+/*
+ * GRID TEMPLATE — fixed columns for perfect alignment.
+ * grid-template-columns mirrors exactly between header & rows.
+ */
+const GRID = "80px 72px 80px 78px 140px 1fr 62px 120px 110px 20px";
+
 /* ---- Expanded detail ---- */
 function Detail({ visitor: v, slug, onReload }) {
   const [events, setEvents] = useState([]);
@@ -81,7 +82,6 @@ function Detail({ visitor: v, slug, onReload }) {
 
   return (
     <div className="bg-[#090B10] border-t border-[#161926] px-5 py-4 space-y-4" style={{ animation: "feedExpand 0.25s ease-out" }}>
-      {/* Grid de informações */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
         <InfoCell label="Dispositivo" value={device} />
         <InfoCell label="Sistema" value={os} />
@@ -95,16 +95,12 @@ function Detail({ visitor: v, slug, onReload }) {
         {v.name && <InfoCell label="Nome" value={v.name} />}
         {v.user_agent && <InfoCell label="User Agent" value={v.user_agent} span2 />}
       </div>
-
-      {/* Contadores */}
       <div className="flex flex-wrap gap-2">
         <StatChip icon={Eye} label="Visitas" value={v.visits || 0} />
         <StatChip icon={MousePointer2} label="Clicks" value={v.clicks || 0} color="#C4B5FD" />
         <StatChip icon={Database} label="Dados" value={v.data_count || v.data || 0} color="#67E8F9" />
         <StatChip icon={FileText} label="Páginas" value={v.pages?.length || 0} color="#FCD34D" />
       </div>
-
-      {/* Páginas */}
       {v.pages?.length > 0 && (
         <div>
           <SectionTitle>Páginas Visitadas</SectionTitle>
@@ -115,49 +111,32 @@ function Detail({ visitor: v, slug, onReload }) {
           </div>
         </div>
       )}
-
-      {/* Observação */}
       {v.note && (
         <div>
           <SectionTitle>Observação</SectionTitle>
           <p className="text-xs text-[#CBD5E1] bg-[#0E1018] border border-[#161926] rounded-lg px-3 py-2">{v.note}</p>
         </div>
       )}
-
-      {/* Eventos recentes */}
       {evLoaded && events.length > 0 && (
         <div>
           <SectionTitle>Últimos Eventos ({events.length})</SectionTitle>
           <div className="space-y-0.5 max-h-36 overflow-y-auto rounded-lg border border-[#161926]">
             {events.slice(0, 12).map((ev, i) => (
               <div key={i} className="flex items-center gap-3 text-[11px] py-1.5 px-3 bg-[#0E1018]/60 hover:bg-[#0E1018]">
-                <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${
-                  ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"
-                }`}>{ev.type}</span>
+                <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold ${ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"}`}>{ev.type}</span>
                 <span className="text-[#475569] font-mono">{fmtTime(ev.at)}</span>
                 {ev.element && <span className="text-[#CBD5E1] truncate">{ev.element}</span>}
                 {ev.path && <span className="text-[#475569] truncate">{ev.path}</span>}
-                {ev.fields && Object.keys(ev.fields).length > 0 && (
-                  <span className="text-[#67E8F9] font-mono">{Object.keys(ev.fields).length} campo(s)</span>
-                )}
+                {ev.fields && Object.keys(ev.fields).length > 0 && <span className="text-[#67E8F9] font-mono">{Object.keys(ev.fields).length} campo(s)</span>}
               </div>
             ))}
           </div>
         </div>
       )}
-
-      {/* Ações */}
       <div className="flex gap-2 pt-1 border-t border-[#161926]">
-        {v.ip && !v.blocked && (
-          <ActionBtn icon={Ban} label="Bloquear IP" danger testId={`feed-block-${v.short_id}`}
-            onClick={() => quickBlock(slug, v.ip, onReload)} />
-        )}
-        {v.ip && (
-          <ActionBtn icon={Copy} label="Copiar IP" testId={`feed-copy-ip-${v.short_id}`}
-            onClick={() => copy(v.ip, "IP copiado")} />
-        )}
-        <ActionBtn icon={Hash} label="Copiar ID" testId={`feed-copy-sid-${v.short_id}`}
-          onClick={() => copy(v.session_id, "Session ID copiado")} />
+        {v.ip && !v.blocked && <ActionBtn icon={Ban} label="Bloquear IP" danger testId={`feed-block-${v.short_id}`} onClick={() => quickBlock(slug, v.ip, onReload)} />}
+        {v.ip && <ActionBtn icon={Copy} label="Copiar IP" testId={`feed-copy-ip-${v.short_id}`} onClick={() => copy(v.ip, "IP copiado")} />}
+        <ActionBtn icon={Hash} label="Copiar ID" testId={`feed-copy-sid-${v.short_id}`} onClick={() => copy(v.session_id, "Session ID copiado")} />
       </div>
     </div>
   );
@@ -169,14 +148,11 @@ function InfoCell({ label, value, canCopy, span2 }) {
       <p className="text-[8px] font-mono tracking-[0.2em] text-[#475569] uppercase mb-0.5">{label}</p>
       <div className="flex items-center gap-1.5">
         <p className="text-[11px] text-[#CBD5E1] break-all leading-snug">{value}</p>
-        {canCopy && value && value !== "—" && (
-          <button onClick={() => copy(value)} className="text-[#475569] hover:text-white shrink-0"><Copy className="h-2.5 w-2.5" /></button>
-        )}
+        {canCopy && value && value !== "—" && <button onClick={() => copy(value)} className="text-[#475569] hover:text-white shrink-0"><Copy className="h-2.5 w-2.5" /></button>}
       </div>
     </div>
   );
 }
-
 function StatChip({ icon: Icon, label, value, color = "#94A3B8" }) {
   return (
     <div className="flex items-center gap-1.5 bg-[#0E1018] rounded-lg px-2.5 py-1.5 border border-[#161926]">
@@ -186,19 +162,11 @@ function StatChip({ icon: Icon, label, value, color = "#94A3B8" }) {
     </div>
   );
 }
-
-function SectionTitle({ children }) {
-  return <p className="text-[8px] font-mono tracking-[0.2em] text-[#475569] uppercase mb-1.5">{children}</p>;
-}
-
+function SectionTitle({ children }) { return <p className="text-[8px] font-mono tracking-[0.2em] text-[#475569] uppercase mb-1.5">{children}</p>; }
 function ActionBtn({ icon: Icon, label, onClick, danger, testId }) {
   return (
     <button onClick={onClick} data-testid={testId}
-      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] transition-colors ${
-        danger
-          ? "border-[#EF4444]/25 text-[#FCA5A5] hover:bg-[#EF4444]/10"
-          : "border-[#262B3D] text-[#94A3B8] hover:text-white hover:bg-[#1D212E]"
-      }`}>
+      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] transition-colors ${danger ? "border-[#EF4444]/25 text-[#FCA5A5] hover:bg-[#EF4444]/10" : "border-[#262B3D] text-[#94A3B8] hover:text-white hover:bg-[#1D212E]"}`}>
       <Icon className="h-3 w-3" /> {label}
     </button>
   );
@@ -209,7 +177,7 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
   const st = STATE_META[v.state] || STATE_META.offline;
   const devInfo = DEVICE_MAP[v.device] || DEVICE_MAP.desktop;
   const DevIcon = devInfo.Icon;
-  const osLabel = OS_MAP[v.os]?.label || (v.os ? v.os.charAt(0).toUpperCase() + v.os.slice(1) : "");
+  const osLabel = OS_MAP[v.os]?.label || (v.os ? v.os.charAt(0).toUpperCase() + v.os.slice(1) : "—");
   const sg = stageStyle(v.stage);
 
   return (
@@ -217,95 +185,85 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color }) {
       <button
         onClick={onToggle}
         data-testid={`feed-toggle-${v.short_id}`}
-        className={`w-full flex items-center gap-1.5 md:gap-2.5 px-3 md:px-4 py-2.5 text-left cursor-pointer transition-colors
-          ${expanded ? "" : "hover:bg-[#0C0E16]/60"} border-b border-[#111320]`}
+        className={`w-full grid items-center px-4 py-2.5 text-left cursor-pointer transition-colors border-b border-[#111320] ${expanded ? "" : "hover:bg-[#0C0E16]/60"}`}
+        style={{ gridTemplateColumns: GRID }}
       >
-        {/* ID */}
-        <span className="font-mono text-[10px] text-[#475569] w-[68px] shrink-0 truncate">
-          <span className="text-[#64748B]">ID:</span> <span className="text-[#CBD5E1] font-semibold">{v.short_id}</span>
+        {/* 1. ID */}
+        <span className="font-mono text-[10px] truncate">
+          <span className="text-[#64748B]">ID: </span>
+          <span className="text-[#CBD5E1] font-semibold">{v.short_id}</span>
         </span>
 
-        {/* Status indicator dot + text */}
-        <span className="flex items-center gap-1 w-[66px] shrink-0" data-testid={`feed-status-${v.short_id}`}>
-          {v.state === "online" ? (
-            <Wifi className="h-3 w-3 shrink-0" style={{ color: st.color }} />
-          ) : v.state === "away" ? (
-            <AlertCircle className="h-3 w-3 shrink-0" style={{ color: st.color }} />
-          ) : (
-            <WifiOff className="h-3 w-3 shrink-0" style={{ color: st.color }} />
-          )}
+        {/* 2. Status */}
+        <span className="flex items-center gap-1" data-testid={`feed-status-${v.short_id}`}>
+          {v.state === "online" ? <Wifi className="h-3 w-3 shrink-0" style={{ color: st.color }} />
+           : v.state === "away" ? <AlertCircle className="h-3 w-3 shrink-0" style={{ color: st.color }} />
+           : <WifiOff className="h-3 w-3 shrink-0" style={{ color: st.color }} />}
           <span className="text-[10px] font-semibold" style={{ color: st.color }}>{st.label}</span>
         </span>
 
-        {/* Device */}
-        <span className="hidden sm:flex items-center gap-1 w-[64px] shrink-0 text-[10px] text-[#94A3B8]">
-          <DevIcon className="h-3 w-3 text-[#64748B]" />
-          <span>{devInfo.label}</span>
+        {/* 3. Device */}
+        <span className="flex items-center gap-1 text-[10px] text-[#94A3B8]">
+          <DevIcon className="h-3 w-3 text-[#64748B] shrink-0" />
+          <span className="truncate">{devInfo.label}</span>
         </span>
 
-        {/* OS */}
-        {osLabel && (
-          <span className="hidden md:flex items-center gap-1 w-[72px] shrink-0 text-[10px] text-[#94A3B8]">
-            {v.os === "windows" && <span className="text-[10px]">🪟</span>}
-            {v.os === "apple" && <span className="text-[10px]">🍎</span>}
-            {v.os === "android" && <span className="text-[10px]">🤖</span>}
-            {v.os === "linux" && <span className="text-[10px]">🐧</span>}
-            <span>{osLabel}</span>
-          </span>
-        )}
+        {/* 4. OS — always rendered, shows "—" when empty */}
+        <span className="flex items-center gap-1 text-[10px] text-[#94A3B8] truncate">
+          {v.os === "windows" && <span className="shrink-0">🪟</span>}
+          {v.os === "apple" && <span className="shrink-0">🍎</span>}
+          {v.os === "android" && <span className="shrink-0">🤖</span>}
+          {v.os === "linux" && <span className="shrink-0">🐧</span>}
+          <span className="truncate">{osLabel}</span>
+        </span>
 
-        {/* IP */}
-        <span className="hidden lg:block font-mono text-[10px] w-[115px] shrink-0 truncate">
+        {/* 5. IP */}
+        <span className="font-mono text-[10px] truncate">
           <span className="text-[#475569]">IP: </span>
           <span className="text-[#CBD5E1] font-semibold">{v.ip || "—"}</span>
         </span>
 
-        {/* Flag + Location */}
-        <span className="flex items-center gap-1.5 flex-1 min-w-0 text-[10px] text-[#94A3B8]">
+        {/* 6. Location (flex) */}
+        <span className="flex items-center gap-1.5 text-[10px] text-[#94A3B8] min-w-0 overflow-hidden">
           <span className="text-sm shrink-0 leading-none">{flagOf(v.country_code)}</span>
           <span className="truncate">{locationFull(v)}</span>
         </span>
 
-        {/* Time */}
-        <span className="hidden sm:block text-[10px] text-[#64748B] w-[55px] shrink-0 text-right font-mono tabular-nums">
+        {/* 7. Time */}
+        <span className="text-[10px] text-[#64748B] text-right font-mono tabular-nums">
           {fmtTime(v.last_seen)}
         </span>
 
-        {/* Tags */}
-        {v.tags?.length > 0 && (
-          <span className="hidden xl:flex items-center gap-1 shrink-0">
-            {v.tags.map(t => (
-              <span key={t} className="font-mono text-[8px] tracking-wider font-bold px-1.5 py-0.5 rounded"
-                style={{ background: `${color}15`, color: color || "#C4B5FD", border: `1px solid ${color}30` }}>
-                <Tag className="h-2 w-2 inline mr-0.5" style={{ verticalAlign: "-1px" }} />{t}
-              </span>
-            ))}
-          </span>
-        )}
+        {/* 8. Tags */}
+        <span className="flex items-center gap-1 overflow-hidden">
+          {(v.tags || []).map(t => (
+            <span key={t} className="font-mono text-[8px] tracking-wider font-bold px-1.5 py-0.5 rounded whitespace-nowrap"
+              style={{ background: `${color}15`, color: color || "#C4B5FD", border: `1px solid ${color}30` }}>
+              <Tag className="h-2 w-2 inline mr-0.5" style={{ verticalAlign: "-1px" }} />{t}
+            </span>
+          ))}
+        </span>
 
-        {/* Stage badge */}
-        {v.stage && (
-          <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-semibold px-2 py-0.5 rounded-full shrink-0"
-            style={{ background: sg.bg, color: sg.text, border: `1px solid ${sg.border}` }}
-            data-testid={`feed-stage-${v.short_id}`}>
-            {sg.icon === "check" ? (
-              <svg className="h-2.5 w-2.5" viewBox="0 0 16 16" fill="none"><path d="M3 8l3.5 3.5L13 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            ) : (
-              <Clock className="h-2.5 w-2.5" />
-            )}
-            {stageLabel(v.stage)}
-          </span>
-        )}
+        {/* 9. Stage */}
+        <span className="flex items-center justify-end gap-1 overflow-hidden">
+          {v.blocked ? (
+            <span className="font-mono text-[8px] tracking-widest text-[#FCA5A5] bg-[#EF4444]/10 px-1.5 py-0.5 rounded border border-[#EF4444]/20 whitespace-nowrap">
+              <Shield className="h-2.5 w-2.5 inline mr-0.5" style={{ verticalAlign: "-1px" }} />BLOQUEADO
+            </span>
+          ) : v.stage ? (
+            <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+              style={{ background: sg.bg, color: sg.text, border: `1px solid ${sg.border}` }}
+              data-testid={`feed-stage-${v.short_id}`}>
+              {sg.icon === "check" ? (
+                <svg className="h-2.5 w-2.5" viewBox="0 0 16 16" fill="none"><path d="M3 8l3.5 3.5L13 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              ) : <Clock className="h-2.5 w-2.5" />}
+              {stageLabel(v.stage)}
+            </span>
+          ) : null}
+        </span>
 
-        {/* Blocked */}
-        {v.blocked && (
-          <span className="font-mono text-[8px] tracking-widest text-[#FCA5A5] bg-[#EF4444]/10 px-1.5 py-0.5 rounded border border-[#EF4444]/20 shrink-0">
-            <Shield className="h-2.5 w-2.5 inline mr-0.5" style={{ verticalAlign: "-1px" }} />BLOQUEADO
-          </span>
-        )}
-
-        {/* Chevron */}
-        <span className="shrink-0 text-[#333848] ml-0.5">
+        {/* 10. Chevron */}
+        <span className="text-[#333848] flex justify-center">
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </span>
       </button>
@@ -373,37 +331,19 @@ export function VisitorFeed({ project, refreshKey }) {
           </span>
           <span className="font-mono text-[10px] text-[#475569]">({count("all")} total)</span>
         </div>
-
-        {/* Search */}
         <div className="relative">
-          <input
-            type="text"
-            placeholder="Buscar IP, ID, local, tag..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            data-testid="feed-search"
-            className="rounded-lg bg-[#08090D] border border-[#1D212E] pl-3 pr-8 py-1.5 text-[10px] text-white font-mono placeholder:text-[#333848] focus:outline-none focus:border-[#A855F7]/50 w-52 transition-colors"
-          />
-          {search && (
-            <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#475569] hover:text-white text-xs">✕</button>
-          )}
+          <input type="text" placeholder="Buscar IP, ID, local, tag..." value={search} onChange={e => setSearch(e.target.value)} data-testid="feed-search"
+            className="rounded-lg bg-[#08090D] border border-[#1D212E] pl-3 pr-8 py-1.5 text-[10px] text-white font-mono placeholder:text-[#333848] focus:outline-none focus:border-[#A855F7]/50 w-52 transition-colors" />
+          {search && <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#475569] hover:text-white text-xs">✕</button>}
         </div>
-
-        {/* Filters */}
         <div className="flex gap-1" data-testid="feed-filters">
           {FILTERS.map(({ key, label }) => {
             const active = filter === key;
             const c = key === "all" ? color : (STATE_META[key]?.color || color);
             return (
-              <button
-                key={key}
-                onClick={() => setFilter(key)}
-                data-testid={`feed-filter-${key}`}
-                className={`rounded-full px-2.5 py-1 text-[9px] font-mono font-semibold border transition-all ${
-                  active ? "text-white" : "border-[#1D212E] text-[#475569] hover:text-[#94A3B8] hover:border-[#262B3D]"
-                }`}
-                style={active ? { borderColor: `${c}44`, background: `${c}15`, color: c } : {}}
-              >
+              <button key={key} onClick={() => setFilter(key)} data-testid={`feed-filter-${key}`}
+                className={`rounded-full px-2.5 py-1 text-[9px] font-mono font-semibold border transition-all ${active ? "text-white" : "border-[#1D212E] text-[#475569] hover:text-[#94A3B8] hover:border-[#262B3D]"}`}
+                style={active ? { borderColor: `${c}44`, background: `${c}15`, color: c } : {}}>
                 {label} <span className="opacity-50">{count(key)}</span>
               </button>
             );
@@ -411,40 +351,36 @@ export function VisitorFeed({ project, refreshKey }) {
         </div>
       </div>
 
-      {/* Column headers */}
-      <div className="flex items-center gap-1.5 md:gap-2.5 px-3 md:px-4 py-1.5 text-[8px] font-mono tracking-[0.18em] text-[#333848] border-b border-[#0E1018] bg-[#08090D]/60 font-bold select-none uppercase">
-        <span className="w-[68px] shrink-0">ID</span>
-        <span className="w-[66px] shrink-0">Status</span>
-        <span className="hidden sm:block w-[64px] shrink-0">Aparelho</span>
-        <span className="hidden md:block w-[72px] shrink-0">Sistema</span>
-        <span className="hidden lg:block w-[115px] shrink-0">IP</span>
-        <span className="flex-1">Localização</span>
-        <span className="hidden sm:block w-[55px] shrink-0 text-right">Hora</span>
-        <span className="hidden xl:block w-[40px] shrink-0">Tags</span>
-        <span className="hidden sm:block w-[80px] shrink-0">Etapa</span>
-        <span className="w-[16px] shrink-0" />
+      {/* Column headers — same grid */}
+      <div
+        className="grid items-center px-4 py-1.5 text-[8px] font-mono tracking-[0.18em] text-[#333848] border-b border-[#0E1018] bg-[#08090D]/60 font-bold select-none uppercase"
+        style={{ gridTemplateColumns: GRID }}
+      >
+        <span>ID</span>
+        <span>Status</span>
+        <span>Aparelho</span>
+        <span>Sistema</span>
+        <span>IP</span>
+        <span>Localização</span>
+        <span className="text-right">Hora</span>
+        <span>Tags</span>
+        <span className="text-right">Etapa</span>
+        <span />
       </div>
 
       {/* Rows */}
       <div data-testid="feed-list">
         {filtered.map(v => (
-          <Row
-            key={v.session_id}
-            visitor={v}
-            slug={project.slug}
-            color={color}
+          <Row key={v.session_id} visitor={v} slug={project.slug} color={color}
             expanded={expandedId === v.session_id}
             onToggle={() => setExpandedId(expandedId === v.session_id ? null : v.session_id)}
-            onReload={load}
-          />
+            onReload={load} />
         ))}
       </div>
 
-      {/* Empty states */}
+      {/* Empty */}
       {loaded && filtered.length === 0 && items.length > 0 && (
-        <p className="py-10 text-center text-xs text-[#475569]" data-testid="feed-no-match">
-          Nenhum visitante corresponde ao filtro.
-        </p>
+        <p className="py-10 text-center text-xs text-[#475569]" data-testid="feed-no-match">Nenhum visitante corresponde ao filtro.</p>
       )}
       {loaded && items.length === 0 && (
         <div className="py-12 text-center" data-testid="feed-empty">
