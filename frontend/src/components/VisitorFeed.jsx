@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronDown, ChevronUp, Monitor, Smartphone, Tablet,
   Globe, Clock, Eye, MousePointer2, Database, Tag,
@@ -38,8 +39,8 @@ function CmdModal({ open, onClose, onConfirm, title, subtitle, icon: Icon, field
 
   const set = (key, val) => setValues(prev => ({ ...prev, [key]: val }));
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
       <div className="bg-[#0E1220] border border-[#1E2538] rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6 space-y-5" onClick={e => e.stopPropagation()} style={{ animation: "feedExpand 0.2s ease-out" }}>
         {/* Header */}
         <div className="flex items-center gap-3">
@@ -82,7 +83,8 @@ function CmdModal({ open, onClose, onConfirm, title, subtitle, icon: Icon, field
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
