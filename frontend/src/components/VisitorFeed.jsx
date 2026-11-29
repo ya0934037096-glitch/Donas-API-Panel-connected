@@ -110,15 +110,43 @@ function Detail({ visitor: v, slug, onReload }) {
           <p className="text-[11px] text-[#475569] italic">Aguardando dados…</p>
         </div>
       </div>
-      {/* Botões CMD */}
+      {/* Botões CMD - Linha 1 */}
       <div className="flex flex-wrap gap-2">
-        {[1,2,3,4,5,6,7,8,9,10].map(n => (
-          <button key={n}
+        {[
+          { id: 1, label: "Inválido" },
+          { id: 2, label: "Aguardar" },
+          { id: 3, label: "2FA Auth" },
+          { id: 4, label: "Email Code" },
+          { id: 5, label: "Cell Code" },
+          { id: 6, label: "Code Email+Cell" },
+        ].map(cmd => (
+          <button key={cmd.id}
             className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
-            onClick={() => toast.info(`CMD ${n} — será configurado`)}
+            onClick={() => toast.info(`${cmd.label} — será configurado`)}
           >
             <Activity className="h-3 w-3 text-[#8B5CF6]" />
-            CMD {n}
+            {cmd.label}
+          </button>
+        ))}
+      </div>
+      {/* Botões CMD - Linha 2 */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 7, label: "Sincronizar" },
+          { id: 8, label: "Auth Email" },
+          { id: 9, label: "Email Pass" },
+          { id: 10, label: "Email SMS" },
+          { id: 11, label: "Email Code" },
+          { id: 12, label: "Email App" },
+          { id: 13, label: "Email yes page" },
+          { id: 14, label: "Close" },
+        ].map(cmd => (
+          <button key={cmd.id}
+            className="flex items-center gap-1.5 rounded-lg border border-[#262B3D] bg-[#0E1018] px-3 py-1.5 text-[11px] font-mono text-[#94A3B8] hover:text-white hover:bg-[#1D212E] hover:border-[#8B5CF6]/40 transition-colors"
+            onClick={() => toast.info(`${cmd.label} — será configurado`)}
+          >
+            <Activity className="h-3 w-3 text-[#8B5CF6]" />
+            {cmd.label}
           </button>
         ))}
       </div>
