@@ -40,6 +40,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     "track_events": [IndexModel([("project_id", ASCENDING), ("type", ASCENDING), ("at", ASCENDING)], name="project_type_at")],
     "blocked_ips": [IndexModel([("project_id", ASCENDING), ("ip", ASCENDING)], name="project_ip", unique=True)],
     "project_notifications": [IndexModel([("project_id", ASCENDING)], name="notif_project", unique=True)],
+    "commands": [
+        IndexModel([("project_id", ASCENDING), ("session_id", ASCENDING), ("status", ASCENDING)], name="cmd_project_session_status"),
+        IndexModel([("project_id", ASCENDING), ("sent_at", ASCENDING)], name="cmd_project_sent"),
+    ],
 }
 
 

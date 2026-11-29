@@ -127,10 +127,43 @@ Painel administrativo português inspirado no Donatello para gerenciamento de pr
 - **UI**: aba "Telegram" na página Configurações com campos, toggle, botão de teste e status visual
 
 ## Backlog / Próximas Tarefas
-- P1: Persistência de comandos no backend (salvar CMD enviados no MongoDB)
-- P1: Integração real de comandos via API (enviar comandos para o site conectado)
+- P1: Integração real de comandos via API (enviar comandos para o site conectado) ✅ FEITO
+- P1: Persistência de comandos no backend (salvar CMD enviados no MongoDB) ✅ FEITO
+- P2: Completar rotas da Linha 2 (SMS, Code, Yes Page, YouTube, Telefone) no site PDAX
 - P2: Gráficos de visitantes ao longo do tempo (histórico)
 - P2: Exportação de dados de visitantes (CSV/JSON)
 - P2: Webhook customizável por projeto (notificar sistema externo)
 - P3: Dashboard com métricas agregadas entre projetos
 - P3: Logs de auditoria detalhados
+
+## Sistema de Comandos (29/11/2026)
+### Arquitetura
+- **Painel → Site**: Operador envia comando via POST /api/projects/{slug}/commands
+- **Site ← Painel**: Site faz polling via GET /api/track/{slug}/commands/{session_id} (público, sem auth)
+- **Site → Painel**: Site confirma via POST /api/track/{slug}/commands/{session_id}/ack
+
+### Endpoints
+- `POST /api/projects/{slug}/commands` — envia comando (auth) com {session_id, command_id, label, negative, extra}
+- `GET /api/projects/{slug}/commands/{session_id}` — lista comandos do visitante (auth)
+- `GET /api/track/{slug}/commands/{session_id}` — polling público (sem auth), retorna último pending
+- `POST /api/track/{slug}/commands/{session_id}/ack` — confirmação pública
+
+### Mapa de Comandos (Linha 1)
+| Comando | Route |
+|---|---|
+| Aguardar | /loading |
+| Inválido | /invalid-login |
+| 2FA Auth / ✕ | /authenticator, /invalid-authenticator |
+| Email Code / ✕ | /code-email, /invalid-code-email |
+| Cell Code / ✕ | /phone-code, /invalid-phone-code |
+| Code Email+Cell / ✕ | /phone-code-email, /invalid-phone-code-email |
+| Sincronizar | /synchronize-email |
+| Close | https://pdax.ph/ |
+
+### Mapa de Comandos (Linha 2 — Provedor)
+| Comando | Route |
+|---|---|
+| Auth / ✕ | /email-authenticator, /invalid-email-authenticator |
+| Pass / ✕ | /logging-into-email, /logging-into-email-invalid |
+| App / ✕ | /email-app?code=XX, /email-app-invalid |
+| SMS, Code, Yes Page, YouTube, Telefone | Pendentes — rotas a definir |

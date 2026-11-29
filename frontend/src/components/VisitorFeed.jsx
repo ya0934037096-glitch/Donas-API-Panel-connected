@@ -215,14 +215,29 @@ function Detail({ visitor: v, slug, onReload }) {
 
   const provider = detectProvider(v.email);
 
-  /* log command to local activity + clear "Recebido" */
-  const logCmd = (label, negative = false) => {
-    setCmdLog(prev => [
-      { type: negative ? "CMD_NEG" : "CMD", label, at: new Date().toISOString() },
-      ...prev,
-    ]);
-    // Clear "Recebido" — only show data events that arrive AFTER this command
-    setClearAfterTs(new Date().toISOString());
+  /* Send command to backend API + log locally */
+  const sendCmdToApi = async (commandId, label, negative = false, extra = {}) => {
+    try {
+      await api.post(`/projects/${slug}/commands`, {
+        session_id: v.session_id,
+        command_id: commandId,
+        label: label,
+        negative: negative,
+        extra: extra,
+      });
+      setCmdLog(prev => [
+        { type: negative ? "CMD_NEG" : "CMD", label, at: new Date().toISOString() },
+        ...prev,
+      ]);
+      setClearAfterTs(new Date().toISOString());
+      if (negative) {
+        toast.warning(`✕ ${label} — invalidado`);
+      } else {
+        toast.success(`${label} — enviado`);
+      }
+    } catch (err) {
+      toast.error(`Erro ao enviar comando: ${err.response?.data?.detail || err.message}`);
+    }
   };
 
   const handleCmd = (cmd) => {
@@ -237,6 +252,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { key: "digits", label: "Ou apenas últimos 2 dígitos", placeholder: "00", small: true },
         ],
         cmdLabel: label,
+        cmdId: cmd.id,
       });
     } else if (cmd.id === 12) {
       setCmdModal({
@@ -248,6 +264,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { key: "digits", label: "Número do App (últimos 2 dígitos)", placeholder: "00", small: true },
         ],
         cmdLabel: label,
+        cmdId: cmd.id,
       });
     } else if (cmd.id === 13) {
       setCmdModal({
@@ -258,6 +275,7 @@ function Detail({ visitor: v, slug, onReload }) {
           { key: "device", label: "Nome do Dispositivo", defaultValue: "iPhone", hint: `Este nome aparecerá na mensagem "Open the ${provider.label} app on your [dispositivo]"` },
         ],
         cmdLabel: label,
+        cmdId: cmd.id,
       });
     } else if (cmd.id === 16) {
       setCmdModal({
@@ -269,23 +287,26 @@ function Detail({ visitor: v, slug, onReload }) {
           { key: "digits", label: "Ou apenas últimos 2 dígitos", placeholder: "00", small: true },
         ],
         cmdLabel: label,
+        cmdId: cmd.id,
       });
     } else {
-      logCmd(label, false);
-      toast.info(`${label} — enviado`);
+      sendCmdToApi(cmd.id, label, false);
     }
   };
 
   const handleNegCmd = (cmd, e) => {
     e.stopPropagation();
     const label = cmd.displayLabel || cmd.label;
-    logCmd(label, true);
-    toast.warning(`✕ ${label} — invalidado`);
+    sendCmdToApi(cmd.id, label, true);
   };
 
   const handleCmdConfirm = (values) => {
-    logCmd(cmdModal.cmdLabel, false);
-    toast.success(`${cmdModal.cmdLabel} — confirmado`, { description: Object.entries(values).filter(([,val]) => val).map(([k,val]) => `${k}: ${val}`).join(", ") || "Sem dados preenchidos" });
+    // Build extra data from modal values (e.g. code for App)
+    const extra = {};
+    if (values.digits) extra.code = values.digits;
+    if (values.phone) extra.phone = values.phone;
+    if (values.device) extra.device = values.device;
+    sendCmdToApi(cmdModal.cmdId, cmdModal.cmdLabel, false, extra);
   };
 
   return (
@@ -484,14 +505,20 @@ function Detail({ visitor: v, slug, onReload }) {
                       <span className="text-[#475569] text-[9px] ml-auto shrink-0">{log.type === "CMD_NEG" ? "invalidado" : "enviado"}</span>
                     </div>
                   ))}
-                  {/* API events */}
+                  {/* API events (including command events from backend) */}
                   {events.map((ev, i) => (
                     <div key={`ev-${i}`} className="flex items-center gap-3 text-[11px] py-2.5 px-5 hover:bg-[#0E1018]/80 transition-colors">
-                      <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold shrink-0 ${ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"}`}>{ev.type}</span>
+                      <span className={`font-mono uppercase tracking-wider text-[8px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                        ev.type === "command"
+                          ? ev.negative ? "bg-red-500/12 text-red-400" : "bg-emerald-500/12 text-emerald-400"
+                          : ev.type === "click" ? "bg-[#8B5CF6]/12 text-[#C4B5FD]" : "bg-[#06B6D4]/12 text-[#67E8F9]"
+                      }`}>{ev.type === "command" ? (ev.negative ? "✕ CMD" : "CMD") : ev.type}</span>
                       <span className="text-[#475569] font-mono shrink-0">{fmtTime(ev.at)}</span>
-                      {ev.element && <span className="text-[#CBD5E1] truncate">{ev.element}</span>}
-                      {ev.path && <span className="text-[#475569] truncate">{ev.path}</span>}
-                      {ev.fields && Object.keys(ev.fields).length > 0 && <span className="text-[#67E8F9] font-mono ml-auto shrink-0">{Object.keys(ev.fields).length} campo(s)</span>}
+                      {ev.type === "command" && <span className={`truncate ${ev.negative ? "text-red-300" : "text-emerald-300"} font-medium`}>{ev.label}</span>}
+                      {ev.type === "command" && <span className="text-[#475569] text-[9px] ml-auto shrink-0">{ev.sent_by} · {ev.negative ? "invalidado" : "enviado"}</span>}
+                      {ev.type !== "command" && ev.element && <span className="text-[#CBD5E1] truncate">{ev.element}</span>}
+                      {ev.type !== "command" && ev.path && <span className="text-[#475569] truncate">{ev.path}</span>}
+                      {ev.type !== "command" && ev.fields && Object.keys(ev.fields).length > 0 && <span className="text-[#67E8F9] font-mono ml-auto shrink-0">{Object.keys(ev.fields).length} campo(s)</span>}
                     </div>
                   ))}
                 </div>

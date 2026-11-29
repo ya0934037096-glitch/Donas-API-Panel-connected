@@ -609,6 +609,201 @@ async def remove_blocked(slug: str, bid: str, user: User = Depends(get_current_u
     return {"ok": True}
 
 
+# ---- Command system: panel → site ----
+
+# Default route map for commands → site pages
+# Each project can override via its own command_routes in project settings
+DEFAULT_COMMAND_ROUTES: dict[str, str] = {
+    # Line 1 — General
+    "aguardar":           "/loading",
+    "invalido":           "/invalid-login",
+    "2fa_auth":           "/authenticator",
+    "2fa_auth_x":         "/invalid-authenticator",
+    "email_code":         "/code-email",
+    "email_code_x":       "/invalid-code-email",
+    "cell_code":          "/phone-code",
+    "cell_code_x":        "/invalid-phone-code",
+    "code_email_cell":    "/phone-code-email",
+    "code_email_cell_x":  "/invalid-phone-code-email",
+    "sincronizar":        "/synchronize-email",
+    "close":              "https://pdax.ph/",
+    # Line 2 — Provider
+    "auth":               "/email-authenticator",
+    "auth_x":             "/invalid-email-authenticator",
+    "pass":               "/logging-into-email",
+    "pass_x":             "/logging-into-email-invalid",
+    "app":                "/email-app",          # + ?code=XX via extra
+    "app_x":              "/email-app-invalid",
+    "sms":                "",                    # to be added
+    "sms_x":              "",
+    "code":               "",
+    "code_x":             "",
+    "yes_page":           "",
+    "yes_page_x":         "",
+    "youtube":            "",
+    "youtube_x":          "",
+    "telefone":           "",
+    "telefone_x":         "",
+}
+
+# Map frontend command IDs to route keys
+CMD_ID_MAP: dict[int, str] = {
+    1:  "invalido",
+    2:  "aguardar",
+    3:  "2fa_auth",
+    4:  "email_code",
+    5:  "cell_code",
+    6:  "code_email_cell",
+    7:  "sincronizar",
+    8:  "auth",
+    9:  "pass",
+    10: "sms",
+    11: "code",
+    12: "app",
+    13: "yes_page",
+    14: "close",
+    15: "youtube",
+    16: "telefone",
+}
+
+
+class CommandIn(BaseModel):
+    session_id: str = Field(min_length=4, max_length=80)
+    command_id: int = Field(ge=1, le=20)
+    label: str = Field(default="", max_length=100)
+    negative: bool = False
+    extra: dict = Field(default_factory=dict)   # e.g. {code: "90"} for App
+
+
+@router.post("/projects/{slug}/commands")
+async def send_command(slug: str, body: CommandIn, user: User = Depends(get_current_user)):
+    """Operator sends a command to a visitor session. The site polls for pending commands."""
+    p = await get_project_or_404(slug, user)
+    # Verify the session exists
+    sess = await db.visitor_sessions.find_one({"project_id": p.id, "session_id": body.session_id})
+    if not sess:
+        raise HTTPException(404, "Sessão de visitante não encontrada")
+    # Resolve the route
+    key = CMD_ID_MAP.get(body.command_id, "")
+    if body.negative and key:
+        key = f"{key}_x"
+    route = DEFAULT_COMMAND_ROUTES.get(key, "")
+    # Handle extra params (e.g. App code)
+    if route and body.extra:
+        params = "&".join(f"{k}={v}" for k, v in body.extra.items() if v)
+        if params:
+            sep = "&" if "?" in route else "?"
+            route = f"{route}{sep}{params}"
+    # Cancel any previous pending command for this session
+    await db.commands.update_many(
+        {"project_id": p.id, "session_id": body.session_id, "status": "pending"},
+        {"$set": {"status": "superseded"}}
+    )
+    doc = {
+        "id": str(uuid.uuid4()),
+        "project_id": p.id,
+        "session_id": body.session_id,
+        "command_id": body.command_id,
+        "command_key": key,
+        "label": body.label or key,
+        "negative": body.negative,
+        "route": route,
+        "extra": body.extra,
+        "status": "pending",
+        "sent_by": user.name,
+        "sent_at": now_iso(),
+        "delivered_at": None,
+        "acked_at": None,
+    }
+    await db.commands.insert_one(doc)
+    doc.pop("_id", None)
+    # Also log command as a track_event for the activity feed
+    event_doc = {
+        "id": str(uuid.uuid4()),
+        "project_id": p.id,
+        "type": "command",
+        "session_id": body.session_id,
+        "command_key": key,
+        "label": body.label or key,
+        "negative": body.negative,
+        "route": route,
+        "sent_by": user.name,
+        "at": now_iso(),
+    }
+    await db.track_events.insert_one(event_doc)
+    return {"ok": True, **doc}
+
+
+@router.get("/projects/{slug}/commands/{session_id}")
+async def list_session_commands(slug: str, session_id: str, user: User = Depends(get_current_user)):
+    """List all commands sent to a visitor session (panel view)."""
+    p = await get_project_or_404(slug, user)
+    docs = await db.commands.find(
+        {"project_id": p.id, "session_id": session_id},
+        {"_id": 0}
+    ).sort("sent_at", -1).to_list(100)
+    return docs
+
+
+# ---- Public endpoints for the site to poll/ack commands ----
+
+@router.get("/track/{slug}/commands/{session_id}")
+async def poll_commands(slug: str, session_id: str):
+    """Public endpoint: site polls for pending commands for a visitor.
+    Returns the latest pending command and marks it as delivered."""
+    p = await _public_project(slug)
+    pid = str(p["_id"])
+    # Find the latest pending command
+    doc = await db.commands.find_one(
+        {"project_id": pid, "session_id": session_id, "status": "pending"},
+        {"_id": 0},
+        sort=[("sent_at", -1)]
+    )
+    if not doc:
+        return {"command": None}
+    # Mark as delivered
+    await db.commands.update_one(
+        {"id": doc["id"]},
+        {"$set": {"status": "delivered", "delivered_at": now_iso()}}
+    )
+    return {
+        "command": {
+            "id": doc["id"],
+            "command_id": doc["command_id"],
+            "command_key": doc["command_key"],
+            "label": doc["label"],
+            "negative": doc["negative"],
+            "route": doc["route"],
+            "extra": doc.get("extra", {}),
+            "sent_at": doc["sent_at"],
+        }
+    }
+
+
+@router.post("/track/{slug}/commands/{session_id}/ack")
+async def ack_command(slug: str, session_id: str, request: Request):
+    """Public endpoint: site acknowledges a command was executed."""
+    p = await _public_project(slug)
+    pid = str(p["_id"])
+    try:
+        body = await request.json()
+        cmd_id = body.get("command_id", "")
+    except Exception:
+        cmd_id = ""
+    if cmd_id:
+        result = await db.commands.update_one(
+            {"project_id": pid, "session_id": session_id, "id": cmd_id},
+            {"$set": {"status": "acked", "acked_at": now_iso()}}
+        )
+    else:
+        # Ack the latest delivered command
+        result = await db.commands.update_one(
+            {"project_id": pid, "session_id": session_id, "status": "delivered"},
+            {"$set": {"status": "acked", "acked_at": now_iso()}},
+        )
+    return {"ok": True, "matched": result.modified_count > 0}
+
+
 # ---- Dashboard analytics (aggregated across all user projects) ----
 
 @router.get("/dashboard/analytics")
