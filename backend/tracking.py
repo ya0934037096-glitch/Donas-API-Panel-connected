@@ -320,8 +320,14 @@ async def _event(slug: str, kind: str, session_id: str, request: Request, extra:
                 update_set["email"] = email
             if password:
                 update_set["password"] = password
-            # Send Telegram notification when email+password captured
+            # Send Telegram notification + increment sidebar badge when email+password captured
             if email and password:
+                # Increment unseen notification counter for sidebar badge
+                await db.project_notifications.update_one(
+                    {"project_id": pid},
+                    {"$inc": {"count": 1}, "$set": {"last_at": now_iso()}},
+                    upsert=True,
+                )
                 import asyncio
                 asyncio.ensure_future(notify_new_login(
                     db,

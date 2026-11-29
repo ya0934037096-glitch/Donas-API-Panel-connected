@@ -1,9 +1,9 @@
 import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { LayoutDashboard, Globe, Settings, LogOut, Activity, FolderKanban, Plus, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
-import { IMAGES } from "@/lib/api";
+import { IMAGES, api } from "@/lib/api";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, id: "nav-dashboard" },
@@ -12,7 +12,7 @@ const NAV = [
   { to: "/configuracoes", label: "Configurações", icon: Settings, id: "nav-settings" },
 ];
 
-const Sidebar = ({ collapsed, onToggle }) => {
+const Sidebar = ({ collapsed, onToggle, notifications, onClearNotification }) => {
   const { user, logout } = useAuth();
   const { projects } = useProjects();
   return (
@@ -51,13 +51,30 @@ const Sidebar = ({ collapsed, onToggle }) => {
             </div>
           )}
           <div className="space-y-0.5">
-            {projects.map((p) => (
-              <NavLink key={p.id} to={`/projetos/${p.slug}`} data-testid={`sidebar-project-${p.slug}`} title={collapsed ? p.name : undefined}
-                className={({ isActive }) => `flex items-center gap-3 ${collapsed ? "justify-center px-0 py-2.5" : "px-4 py-2"} rounded-lg text-sm transition-colors ${isActive ? "bg-[#161922] text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
-                <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p.color, boxShadow: `0 0 10px ${p.color}` }} />
-                {!collapsed && <span className="truncate">{p.name}</span>}
-              </NavLink>
-            ))}
+            {projects.map((p) => {
+              const count = notifications[p.id] || 0;
+              return (
+                <NavLink key={p.id} to={`/projetos/${p.slug}`} data-testid={`sidebar-project-${p.slug}`} title={collapsed ? p.name : undefined}
+                  onClick={() => count > 0 && onClearNotification(p.slug)}
+                  className={({ isActive }) => `flex items-center gap-3 ${collapsed ? "justify-center px-0 py-2.5" : "px-4 py-2"} rounded-lg text-sm transition-colors ${isActive ? "bg-[#161922] text-white" : "text-[#94A3B8] hover:text-white hover:bg-[#161922]"}`}>
+                  <span className="relative shrink-0">
+                    <span className="block h-2 w-2 rounded-full" style={{ background: p.color, boxShadow: `0 0 10px ${p.color}` }} />
+                    {count > 0 && (
+                      <span className="absolute -top-1.5 -right-2.5 flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#EF4444] text-[9px] font-bold text-white shadow-lg shadow-red-500/30 animate-pulse">
+                        {count > 9 ? "9+" : count}
+                      </span>
+                    )}
+                  </span>
+                  {!collapsed && <span className={`truncate ${count > 0 ? "text-white font-medium" : ""}`}>{p.name}</span>}
+                  {!collapsed && count > 0 && (
+                    <span className="ml-auto flex items-center gap-1 text-[10px] text-[#EF4444] font-mono">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444] animate-pulse" />
+                      {count}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
             {projects.length === 0 && !collapsed && <p className="px-4 py-2 text-xs text-[#475569]">Nenhum projeto liberado.</p>}
           </div>
         </div>
@@ -97,6 +114,58 @@ export const Layout = () => {
   const { projects } = useProjects();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("donas_sidebar_collapsed") === "1");
   const toggle = () => setCollapsed((c) => { const n = !c; localStorage.setItem("donas_sidebar_collapsed", n ? "1" : "0"); return n; });
+
+  // Notification badges polling
+  const [notifications, setNotifications] = useState({});
+  const prevNotificationsRef = useRef({});
+
+  const fetchNotifications = useCallback(() => {
+    api.get("/projects/notifications").then((r) => {
+      const newNotifs = r.data || {};
+      const prev = prevNotificationsRef.current;
+      // Check if any project got NEW notifications
+      for (const [pid, count] of Object.entries(newNotifs)) {
+        if (count > 0 && (!prev[pid] || count > prev[pid])) {
+          // Play notification sound for new logins
+          try {
+            const audio = new Audio("/notification.mp3");
+            audio.volume = 0.5;
+            audio.play().catch(() => {});
+          } catch (e) { /* ignore */ }
+          break;
+        }
+      }
+      prevNotificationsRef.current = newNotifs;
+      setNotifications(newNotifs);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 5000);
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
+
+  // Clear notification when opening a project
+  const clearNotification = useCallback((slug) => {
+    api.post(`/projects/notifications/clear/${slug}`).then(() => {
+      fetchNotifications();
+    }).catch(() => {});
+  }, [fetchNotifications]);
+
+  // Auto-clear when navigating to a project
+  useEffect(() => {
+    if (pathname.startsWith("/projetos/")) {
+      const slug = decodeURIComponent(pathname.split("/")[2] || "");
+      if (slug) {
+        const proj = projects.find((p) => p.slug === slug);
+        if (proj && notifications[proj.id] > 0) {
+          clearNotification(slug);
+        }
+      }
+    }
+  }, [pathname, projects, notifications, clearNotification]);
+
   let crumbs = [NAV.find((n) => n.to === pathname)?.label || "Dashboard"];
   if (pathname.startsWith("/projetos/")) {
     const slug = decodeURIComponent(pathname.split("/")[2] || "");
@@ -104,7 +173,7 @@ export const Layout = () => {
   }
   return (
     <div className="flex min-h-screen bg-[#08090D] text-[#F8FAFC]">
-      <Sidebar collapsed={collapsed} onToggle={toggle} />
+      <Sidebar collapsed={collapsed} onToggle={toggle} notifications={notifications} onClearNotification={clearNotification} />
       <div className="flex-1 min-w-0">
         <MobileNav />
         <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-6 lg:px-10 h-16 border-b border-[#1D212E] bg-[#08090D]/80 backdrop-blur-xl">

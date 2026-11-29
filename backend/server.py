@@ -39,6 +39,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "visitor_sessions": [IndexModel([("project_id", ASCENDING), ("session_id", ASCENDING)], name="project_session", unique=True)],
     "track_events": [IndexModel([("project_id", ASCENDING), ("type", ASCENDING), ("at", ASCENDING)], name="project_type_at")],
     "blocked_ips": [IndexModel([("project_id", ASCENDING), ("ip", ASCENDING)], name="project_ip", unique=True)],
+    "project_notifications": [IndexModel([("project_id", ASCENDING)], name="notif_project", unique=True)],
 }
 
 
@@ -368,6 +369,25 @@ def domain_scope(user: User, allowed_ids: list[str]) -> dict:
 
 
 # ---------- projects ----------
+
+# ---- Project Notifications (must be BEFORE {slug} routes) ----
+@api.get("/projects/notifications")
+async def get_project_notifications(user: User = Depends(get_current_user)):
+    """Return unseen login counts per project for the sidebar badge."""
+    docs = await db.project_notifications.find({}, {"_id": 0}).to_list(100)
+    return {d["project_id"]: d.get("count", 0) for d in docs if d.get("count", 0) > 0}
+
+
+@api.post("/projects/notifications/clear/{slug}")
+async def clear_project_notifications(slug: str, user: User = Depends(get_current_user)):
+    """Clear notification badge when user opens a project."""
+    p = await get_project_or_404(slug, user)
+    await db.project_notifications.update_one(
+        {"project_id": p.id}, {"$set": {"count": 0}}, upsert=True
+    )
+    return {"ok": True}
+
+
 @api.get("/projects", response_model=list[ProjectOut])
 async def list_projects(user: User = Depends(get_current_user)):
     return [await project_out(p) for p in await accessible_projects(user)]
