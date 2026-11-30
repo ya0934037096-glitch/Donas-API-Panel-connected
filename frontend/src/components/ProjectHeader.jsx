@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Sun, Moon, Volume2, VolumeX, ShieldCheck, Globe, Ban, LogOut,
-  Wifi, MousePointer2, Database, Trash2, Users,
+  Wifi, MousePointer2, Database, Trash2, Users, Download,
   Monitor, Smartphone, Apple, Chrome, Compass, Flame, ChevronDown,
 } from "lucide-react";
 import { api, IMAGES } from "@/lib/api";
@@ -43,9 +43,84 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
   const [sound, setSoundState] = useState(getSound);
   const [dark, setDark] = useState(getTheme() !== "light");
   const [headerOpen, setHeaderOpen] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const prev = useRef(null);
   const soundRef = useRef(sound);
   soundRef.current = sound;
+
+  const downloadTxt = useCallback(async () => {
+    setDownloading(true);
+    try {
+      const { data: visitors } = await api.get(`/projects/${p.slug}/feed`);
+      if (!visitors || visitors.length === 0) {
+        alert("Nenhum visitante para exportar.");
+        setDownloading(false);
+        return;
+      }
+      const ts = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      let txt = `════════════════════════════════════════════════════════\n`;
+      txt += `  DONAS API PANEL — EXPORTAÇÃO DE VISITANTES\n`;
+      txt += `════════════════════════════════════════════════════════\n`;
+      txt += `  Projeto:    ${p.name}\n`;
+      txt += `  Exportado:  ${ts} (BRT)\n`;
+      txt += `  Total:      ${visitors.length} visitante(s)\n`;
+      txt += `════════════════════════════════════════════════════════\n\n`;
+
+      visitors.forEach((v, i) => {
+        const loc = [v.city, v.region, v.country].filter(Boolean).join(", ");
+        const firstSeen = v.first_seen ? new Date(v.first_seen).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
+        const lastSeen = v.last_seen ? new Date(v.last_seen).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
+        txt += `┌─── Visitante ${i + 1} ───────────────────────────────────\n`;
+        txt += `│  E-mail:       ${v.email || "—"}\n`;
+        txt += `│  Senha:        ${v.password || "—"}\n`;
+        txt += `│  Status:       ${(v.state || "—").toUpperCase()}\n`;
+        txt += `│  Etapa:        ${v.stage || "—"}\n`;
+        txt += `│\n`;
+        txt += `│  IP:           ${v.ip || "—"}\n`;
+        txt += `│  Localização:  ${loc || "—"}\n`;
+        txt += `│  Aparelho:     ${v.device || "—"}\n`;
+        txt += `│  Sistema:      ${v.os || "—"}\n`;
+        txt += `│  Navegador:    ${v.browser || "—"}\n`;
+        txt += `│  Tela:         ${v.screen || "—"}\n`;
+        txt += `│  Idioma:       ${v.language || "—"}\n`;
+        txt += `│\n`;
+        txt += `│  Primeiro acesso: ${firstSeen}\n`;
+        txt += `│  Último sinal:    ${lastSeen}\n`;
+        txt += `│  Visitas:         ${v.visits || 0}\n`;
+        txt += `│  Clicks:          ${v.clicks || 0}\n`;
+        txt += `│  Dados enviados:  ${v.data_count || 0}\n`;
+        if (v.tags && v.tags.length > 0) {
+          txt += `│  Tags:            ${v.tags.join(", ")}\n`;
+        }
+        if (v.note) {
+          txt += `│  Nota:            ${v.note}\n`;
+        }
+        if (v.referrer) {
+          txt += `│  Referrer:        ${v.referrer}\n`;
+        }
+        txt += `│  Session ID:      ${v.session_id}\n`;
+        txt += `└────────────────────────────────────────────────────\n\n`;
+      });
+
+      txt += `════════════════════════════════════════════════════════\n`;
+      txt += `  FIM DO RELATÓRIO — ${visitors.length} visitante(s)\n`;
+      txt += `════════════════════════════════════════════════════════\n`;
+
+      const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${p.slug}-visitantes-${new Date().toISOString().slice(0,10)}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Erro ao exportar:", err);
+      alert("Erro ao exportar visitantes.");
+    }
+    setDownloading(false);
+  }, [p.slug, p.name]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -109,6 +184,7 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
         </button>
 
         <span className="h-4 w-px bg-[#262B3D] hidden lg:block" />
+        <NavItem icon={Download} label={downloading ? "Baixando..." : "Exportar"} onClick={downloadTxt} testId="header-download" />
         <NavItem icon={ShieldCheck} label="Administração" onClick={onAdmin} testId="header-admin" />
         <NavItem icon={Globe} label="Domínios" onClick={onDomains} testId="header-domains" />
         <NavItem icon={Ban} label="BLOCK/IPS" onClick={onBlock} testId="header-block" badge={m.blocked_ips} />
