@@ -9,7 +9,7 @@ import json
 from typing import Optional
 
 # Backend URL from frontend/.env
-BACKEND_URL = "https://projeto-aqui-2--37d17gxs.preview.emergentagent.com"
+BACKEND_URL = "https://meu-projeto-43--8oqs9wob.preview.emergentagent.com"
 API_BASE = f"{BACKEND_URL}/api"
 
 # Test credentials from /app/memory/test_credentials.md
