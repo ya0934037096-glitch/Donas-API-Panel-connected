@@ -3,9 +3,16 @@ import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { resolveImage, imageFocus, STATUS_COLOR, wave, exampleMetrics } from "@/lib/projects";
 
+const TEMPLATE_BADGE = {
+  operador: { label: "Operador", bg: "bg-cyan-500/10", text: "text-cyan-400" },
+  concurso: { label: "Concurso", bg: "bg-amber-500/10", text: "text-amber-400" },
+  faturas: { label: "Faturas", bg: "bg-emerald-500/10", text: "text-emerald-400" },
+};
+
 export const ProjectCard = ({ project: p, delay = 0 }) => {
   const m = exampleMetrics(p.slug);
   const sc = STATUS_COLOR[p.status] || "#10B981";
+  const tb = TEMPLATE_BADGE[p.template] || TEMPLATE_BADGE.operador;
   return (
     <Link to={`/projetos/${p.slug}`} data-testid={`project-card-${p.slug}`}
       className="panel panel-hover relative overflow-hidden rise block group" style={{ animationDelay: `${delay}ms` }}>
@@ -14,7 +21,10 @@ export const ProjectCard = ({ project: p, delay = 0 }) => {
       <div className="relative p-7">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] tracking-[0.3em] text-[#64748B]">PROJETO</p>
+            <div className="flex items-center gap-2">
+              <p className="font-mono text-[10px] tracking-[0.3em] text-[#64748B]">PROJETO</p>
+              <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${tb.bg} ${tb.text}`}>{tb.label.toUpperCase()}</span>
+            </div>
             <h3 data-testid={`project-card-title-${p.slug}`} className="font-display text-4xl font-bold mt-1 text-white tracking-tight truncate">{p.name}</h3>
             <p className="text-sm text-[#94A3B8] mt-1 truncate">{p.tagline || "Sem descrição curta"}</p>
           </div>

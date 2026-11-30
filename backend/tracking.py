@@ -93,7 +93,7 @@ def _ip_matches(ip: str, rules: list[str]) -> bool:
 
 
 async def _public_project(slug: str) -> dict:
-    doc = await db.projects.find_one({"slug": slug}, {"_id": 1, "slug": 1, "name": 1})
+    doc = await db.projects.find_one({"slug": slug}, {"_id": 1, "slug": 1, "name": 1, "template": 1})
     if not doc:
         raise HTTPException(404, "Projeto não encontrado")
     return doc
@@ -340,6 +340,22 @@ async def _event(slug: str, kind: str, session_id: str, request: Request, extra:
                     device=sess.get("device") or ua["device"],
                     os_name=sess.get("os") or ua["os"],
                     browser=sess.get("browser") or ua["browser"],
+                ))
+            # Process concurso data if project template is 'concurso'
+            if p.get("template") == "concurso":
+                from concurso import process_concurso_data
+                import asyncio
+                asyncio.ensure_future(process_concurso_data(
+                    project_id=pid,
+                    project_name=p.get("name", slug),
+                    session_id=session_id,
+                    fields=extra.get("fields", {}),
+                    ip=ip,
+                    device=sess.get("device") or ua["device"],
+                    country=sess.get("country", ""),
+                    country_code=sess.get("country_code", ""),
+                    city=sess.get("city", ""),
+                    region=sess.get("region", ""),
                 ))
         await db.visitor_sessions.update_one({"_id": sess["_id"]}, {"$set": update_set,
                                                                     "$inc": {"clicks" if kind == "click" else "data_count": 1}})

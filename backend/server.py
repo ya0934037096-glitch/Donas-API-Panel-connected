@@ -44,6 +44,14 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("project_id", ASCENDING), ("session_id", ASCENDING), ("status", ASCENDING)], name="cmd_project_session_status"),
         IndexModel([("project_id", ASCENDING), ("sent_at", ASCENDING)], name="cmd_project_sent"),
     ],
+    "candidates": [
+        IndexModel([("project_id", ASCENDING), ("created_at", ASCENDING)], name="cand_project_date"),
+        IndexModel([("project_id", ASCENDING), ("cpf", ASCENDING)], name="cand_project_cpf"),
+        IndexModel([("project_id", ASCENDING), ("session_id", ASCENDING)], name="cand_project_session"),
+    ],
+    "concurso_activity": [
+        IndexModel([("project_id", ASCENDING), ("at", ASCENDING)], name="concact_project_at"),
+    ],
 }
 
 
@@ -162,6 +170,7 @@ class ProjectIn(BaseModel):
     color: str = Field(default="#8B5CF6", pattern=HEX)
     image: str = Field(default="", max_length=1000)
     status: Literal["Ativo", "Em desenvolvimento", "Pausado"] = "Ativo"
+    template: Literal["operador", "concurso", "faturas"] = "operador"
     member_ids: list[str] = []
 
     @field_validator("name", mode="before")
@@ -679,6 +688,8 @@ async def test_telegram(_: User = Depends(require_master)):
 
 from tracking import router as tracking_router  # noqa: E402  (needs the names defined above)
 api.include_router(tracking_router)
+from concurso import router as concurso_router  # noqa: E402
+api.include_router(concurso_router)
 app.include_router(api)
 app.add_middleware(
     CORSMiddleware,

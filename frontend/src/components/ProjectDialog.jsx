@@ -9,7 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { api } from "@/lib/api";
 import { COLORS, PANEL_IMAGES, resolveImage } from "@/lib/projects";
 
-const EMPTY = { name: "", tagline: "", description: "", color: "#8B5CF6", image: "eye", status: "Ativo", member_ids: [] };
+const EMPTY = { name: "", tagline: "", description: "", color: "#8B5CF6", image: "eye", status: "Ativo", template: "operador", member_ids: [] };
+
+const TEMPLATES = [
+  { key: "operador", label: "Operador", desc: "Tracking de visitantes, captura de e-mail/senha, comandos remotos" },
+  { key: "concurso", label: "Concurso", desc: "Inscrições, funil de conversão PIX, documentos" },
+  { key: "faturas", label: "Faturas", desc: "Gestão de faturas e cobranças (em breve)" },
+];
 
 const Field = ({ label, children }) => (
   <div className="space-y-2">
@@ -36,8 +42,8 @@ export const ProjectDialog = ({ open, onOpenChange, initial, onSave }) => {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const { name, tagline, description, color, image, status, member_ids } = form;
-    await onSave({ name, tagline, description, color, image, status, member_ids }).finally(() => setBusy(false));
+    const { name, tagline, description, color, image, status, template, member_ids } = form;
+    await onSave({ name, tagline, description, color, image, status, template, member_ids }).finally(() => setBusy(false));
   };
 
   return (
@@ -51,6 +57,21 @@ export const ProjectDialog = ({ open, onOpenChange, initial, onSave }) => {
             <Field label="Nome">
               <Input data-testid="project-name-input" value={form.name} onChange={(e) => set("name")(e.target.value)} placeholder="Ex: Projeto 3" required minLength={2} maxLength={40} className="bg-[#08090D]" />
             </Field>
+            <Field label="Modelo">
+              <Select value={form.template} onValueChange={set("template")} disabled={!!initial}>
+                <SelectTrigger data-testid="project-template-select" className="bg-[#08090D]"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-[#161922] border-[#262B3D]">
+                  {TEMPLATES.map((t) => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          {form.template && (
+            <div className="text-xs text-[#64748B] bg-[#08090D] rounded-lg px-3 py-2 border border-[#1E2330]">
+              {TEMPLATES.find(t => t.key === form.template)?.desc}
+            </div>
+          )}
+          <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Status">
               <Select value={form.status} onValueChange={set("status")}>
                 <SelectTrigger data-testid="project-status-select" className="bg-[#08090D]"><SelectValue /></SelectTrigger>
