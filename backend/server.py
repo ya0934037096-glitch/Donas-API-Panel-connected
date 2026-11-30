@@ -767,6 +767,24 @@ async def seed():
                                                   kind="project", message=f"{name} adicionado ao painel", at=now_iso()).to_mongo())
         else:
             ids[name] = str(doc["_id"])
+
+    # Seed concurso project
+    concurso_name = "Concurso IBGE"
+    concurso_slug = slugify(concurso_name)
+    if not await db.projects.find_one({"slug": concurso_slug}):
+        cp = Project(name=concurso_name, tagline="Concurso Público · inscrições e taxas",
+                     color="#F59E0B", image="eye", template="concurso",
+                     description="Concurso IBGE 2025: inscrições, pagamento de taxas e acompanhamento.",
+                     member_ids=operators, slug=concurso_slug,
+                     created_at=now_iso(), updated_at=now_iso())
+        res = await db.projects.insert_one(cp.to_mongo())
+        ids[concurso_name] = str(res.inserted_id)
+        await db.activity.insert_one(Activity(project_ids=[ids[concurso_name]], project_names=[concurso_name],
+                                              user_name="Sistema", kind="project",
+                                              message=f"{concurso_name} adicionado ao painel", at=now_iso()).to_mongo())
+    else:
+        cdoc = await db.projects.find_one({"slug": concurso_slug})
+        ids[concurso_name] = str(cdoc["_id"])
     # migrate legacy "integration" field on domains
     p1, p2 = ids["Projeto 1"], ids["Projeto 2"]
     legacy = {"PDAX": [p1], "BLING": [p2], "Ambos": [p1, p2]}

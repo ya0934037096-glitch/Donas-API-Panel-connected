@@ -9,7 +9,7 @@ import sys
 from typing import Optional
 
 # Backend URL from frontend/.env
-BASE_URL = "https://bring-it-here-2--3787d6th.preview.emergentagent.com/api"
+BASE_URL = "https://bcb8133d-ad82-4f07-978d-61c611b4ce22.preview.emergentagent.com/api"
 
 # Test credentials
 LOGIN_EMAIL = "donas@gmail.com"
