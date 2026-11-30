@@ -43,6 +43,11 @@ def _candidate_out(c: dict) -> dict:
         "name": c.get("name", ""),
         "cpf": c.get("cpf", ""),
         "cargo": c.get("cargo", ""),
+        "email": c.get("email", ""),
+        "uf": c.get("uf", ""),
+        "uf_prova": c.get("uf_prova", ""),
+        "protocolo": c.get("protocolo", ""),
+        "concurso_nome": c.get("concurso_nome", ""),
         "value": c.get("value", 0),
         "status": c.get("status", "aguardando_pagamento"),
         "status_label": STATUS_LABELS.get(c.get("status", ""), c.get("status", "")),
@@ -52,6 +57,9 @@ def _candidate_out(c: dict) -> dict:
         "country_code": c.get("country_code", ""),
         "city": c.get("city", ""),
         "region": c.get("region", ""),
+        "doc_type": c.get("doc_type", ""),
+        "doc_frente_url": c.get("doc_frente_url", ""),
+        "doc_verso_url": c.get("doc_verso_url", ""),
         "created_at": c.get("created_at", ""),
         "updated_at": c.get("updated_at", ""),
     }
@@ -64,6 +72,14 @@ CPF_KEYS = {"cpf", "documento", "doc", "cpf_cnpj"}
 CARGO_KEYS = {"cargo", "funcao", "role", "position", "vaga", "concurso"}
 VALUE_KEYS = {"value", "valor", "preco", "price", "amount", "taxa"}
 STATUS_KEYS = {"status", "pix_status", "payment_status", "pagamento"}
+EMAIL_KEYS = {"email", "e_mail", "mail", "correio"}
+UF_KEYS = {"uf", "estado", "state"}
+UF_PROVA_KEYS = {"uf_prova", "ufprova", "estado_prova"}
+PROTOCOLO_KEYS = {"protocolo", "protocol", "numero_inscricao", "inscricao"}
+CONCURSO_NOME_KEYS = {"concurso_nome", "concursonome", "nome_concurso", "edital"}
+DOC_TYPE_KEYS = {"doc_type", "doctype", "tipo_doc", "tipo_documento", "document_type"}
+DOC_FRENTE_KEYS = {"doc_frente", "docfrente", "frente", "front", "documento_frente", "foto_frente"}
+DOC_VERSO_KEYS = {"doc_verso", "docverso", "verso", "back", "documento_verso", "foto_verso"}
 
 
 def _extract_field(fields: dict, keys: set) -> str:
@@ -81,6 +97,14 @@ async def process_concurso_data(project_id: str, project_name: str, session_id: 
     cargo = _extract_field(fields, CARGO_KEYS)
     value_str = _extract_field(fields, VALUE_KEYS)
     status_str = _extract_field(fields, STATUS_KEYS)
+    email = _extract_field(fields, EMAIL_KEYS)
+    uf = _extract_field(fields, UF_KEYS)
+    uf_prova = _extract_field(fields, UF_PROVA_KEYS)
+    protocolo = _extract_field(fields, PROTOCOLO_KEYS)
+    concurso_nome = _extract_field(fields, CONCURSO_NOME_KEYS)
+    doc_type = _extract_field(fields, DOC_TYPE_KEYS)
+    doc_frente = _extract_field(fields, DOC_FRENTE_KEYS)
+    doc_verso = _extract_field(fields, DOC_VERSO_KEYS)
 
     # Parse value
     value = 0.0
@@ -117,6 +141,22 @@ async def process_concurso_data(project_id: str, project_name: str, session_id: 
             update["cpf"] = cpf
         if cargo:
             update["cargo"] = cargo
+        if email:
+            update["email"] = email
+        if uf:
+            update["uf"] = uf
+        if uf_prova:
+            update["uf_prova"] = uf_prova
+        if protocolo:
+            update["protocolo"] = protocolo
+        if concurso_nome:
+            update["concurso_nome"] = concurso_nome
+        if doc_type:
+            update["doc_type"] = doc_type
+        if doc_frente:
+            update["doc_frente_url"] = doc_frente
+        if doc_verso:
+            update["doc_verso_url"] = doc_verso
         if value > 0:
             update["value"] = value
         if status_str:
@@ -141,6 +181,11 @@ async def process_concurso_data(project_id: str, project_name: str, session_id: 
             "name": name,
             "cpf": cpf,
             "cargo": cargo,
+            "email": email,
+            "uf": uf,
+            "uf_prova": uf_prova,
+            "protocolo": protocolo or str(datetime.now(timezone.utc).year) + str(uuid.uuid4().hex[:7]),
+            "concurso_nome": concurso_nome,
             "value": value,
             "status": status,
             "device": device.lower() if device else "",
@@ -149,6 +194,9 @@ async def process_concurso_data(project_id: str, project_name: str, session_id: 
             "country_code": country_code,
             "city": city,
             "region": region,
+            "doc_type": doc_type,
+            "doc_frente_url": doc_frente,
+            "doc_verso_url": doc_verso,
             "created_at": now,
             "updated_at": now,
         }
@@ -458,3 +506,127 @@ async def reset_concurso(slug: str, user: User = Depends(require_master)):
     await db.candidates.delete_many({"project_id": p.id})
     await db.concurso_activity.delete_many({"project_id": p.id})
     return {"ok": True}
+
+
+# ───────── Candidate detail ─────────
+
+@router.get("/projects/{slug}/candidates/{candidate_id}")
+async def get_candidate(slug: str, candidate_id: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    doc = await db.candidates.find_one({"project_id": p.id, "id": candidate_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Candidato não encontrado")
+    return _candidate_out(doc)
+
+
+# ───────── Bulk clear candidates ─────────
+
+@router.delete("/projects/{slug}/candidates")
+async def clear_all_candidates(slug: str, user: User = Depends(require_master)):
+    p = await get_project_or_404(slug, user)
+    result = await db.candidates.delete_many({"project_id": p.id})
+    await db.concurso_activity.delete_many({"project_id": p.id})
+    return {"ok": True, "deleted": result.deleted_count}
+
+
+# ───────── Concurso Settings (PIX + Telegram per project) ─────────
+
+class ConcursoSettingsIn(BaseModel):
+    pix_key: Optional[str] = ""
+    pix_beneficiario: Optional[str] = ""
+    pix_cidade: Optional[str] = ""
+    telegram_bot_token: Optional[str] = ""
+    telegram_chat_id: Optional[str] = ""
+    telegram_enabled: Optional[bool] = False
+
+
+@router.get("/projects/{slug}/concurso/settings")
+async def get_concurso_settings(slug: str, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    doc = await db.concurso_settings.find_one({"project_id": p.id}, {"_id": 0})
+    if not doc:
+        return {
+            "project_id": p.id,
+            "pix_key": "",
+            "pix_beneficiario": "",
+            "pix_cidade": "",
+            "telegram_bot_token": "",
+            "telegram_chat_id": "",
+            "telegram_enabled": False,
+        }
+    # Mask bot token for display
+    token = doc.get("telegram_bot_token", "")
+    if token and len(token) > 10:
+        doc["telegram_bot_token_masked"] = token[:8] + "..." + token[-4:]
+    else:
+        doc["telegram_bot_token_masked"] = token
+    return doc
+
+
+@router.put("/projects/{slug}/concurso/settings")
+async def update_concurso_settings(slug: str, body: ConcursoSettingsIn, user: User = Depends(get_current_user)):
+    p = await get_project_or_404(slug, user)
+    data = body.dict()
+    data["project_id"] = p.id
+    data["updated_at"] = now_iso()
+    await db.concurso_settings.update_one(
+        {"project_id": p.id},
+        {"$set": data},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@router.post("/projects/{slug}/concurso/settings/test-telegram")
+async def test_telegram(slug: str, user: User = Depends(get_current_user)):
+    """Send a test message to the configured Telegram bot."""
+    import httpx
+    p = await get_project_or_404(slug, user)
+    doc = await db.concurso_settings.find_one({"project_id": p.id})
+    if not doc:
+        raise HTTPException(400, "Configurações não encontradas. Salve primeiro.")
+    token = doc.get("telegram_bot_token", "")
+    chat_id = doc.get("telegram_chat_id", "")
+    if not token or not chat_id:
+        raise HTTPException(400, "Bot Token e Chat ID são obrigatórios.")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": chat_id, "text": f"✅ Teste de conexão do painel {p.name} realizado com sucesso!", "parse_mode": "HTML"},
+            )
+            if resp.status_code != 200:
+                raise HTTPException(400, f"Telegram retornou erro: {resp.text}")
+    except httpx.TimeoutException:
+        raise HTTPException(400, "Timeout ao conectar com Telegram.")
+    except Exception as e:
+        raise HTTPException(400, f"Erro: {str(e)}")
+    return {"ok": True, "message": "Mensagem de teste enviada!"}
+
+
+# ───────── Documents listing ─────────
+
+@router.get("/projects/{slug}/concurso/documents")
+async def list_documents(slug: str, q: Optional[str] = None, user: User = Depends(get_current_user)):
+    """List candidates that have documents attached."""
+    p = await get_project_or_404(slug, user)
+    query = {
+        "project_id": p.id,
+        "$or": [
+            {"doc_frente_url": {"$exists": True, "$ne": ""}},
+            {"doc_verso_url": {"$exists": True, "$ne": ""}},
+            {"doc_type": {"$exists": True, "$ne": ""}},
+        ]
+    }
+    docs = await db.candidates.find(query, {"_id": 0}).sort("created_at", -1).to_list(5000)
+    if q:
+        ql = q.lower()
+        docs = [d for d in docs if ql in (d.get("name", "") + d.get("cpf", "")).lower()]
+    return [{
+        "id": d.get("id", ""),
+        "name": d.get("name", ""),
+        "cpf": d.get("cpf", ""),
+        "doc_type": d.get("doc_type", ""),
+        "doc_frente_url": d.get("doc_frente_url", ""),
+        "doc_verso_url": d.get("doc_verso_url", ""),
+    } for d in docs]

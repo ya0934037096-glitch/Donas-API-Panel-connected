@@ -16,7 +16,7 @@ import { WalletDialog } from "@/components/WalletDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { VisitorsModal, ClicksModal, DataModal, BlockModal } from "@/components/TrackingModals";
 import { VisitorFeed } from "@/components/VisitorFeed";
-import { ConcursoDetail } from "@/components/ConcursoDetail";
+import ConcursoDetail from "@/components/ConcursoDetail";
 
 /* ---------------- Domains tab ---------------- */
 const ProjectDomains = ({ project, projects, onChange }) => {
@@ -303,7 +303,7 @@ export default function ProjectDetail() {
       {/* Feed profissional de visitantes OU layout do concurso */}
       <div className="rise">
         {p.template === "concurso" ? (
-          <ConcursoDetail project={p} />
+          <ConcursoDetail project={p} isMaster={isMaster} />
         ) : (
           <VisitorFeed project={p} refreshKey={liveKey} />
         )}
