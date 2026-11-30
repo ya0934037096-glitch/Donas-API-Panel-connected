@@ -6,7 +6,7 @@ import requests
 import json
 import sys
 
-BASE_URL = "https://bcb8133d-ad82-4f07-978d-61c611b4ce22.preview.emergentagent.com/api"
+BASE_URL = "https://projeto-aqui-2--37d17gxs.preview.emergentagent.com/api"
 LOGIN_EMAIL = "donas@gmail.com"
 LOGIN_PASSWORD = "Ads102030@@"
 

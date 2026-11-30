@@ -8,7 +8,7 @@ import sys
 import time
 
 # Get backend URL from environment
-BACKEND_URL = "https://bring-it-here-2--3787d6th.preview.emergentagent.com/api"
+BACKEND_URL = "https://projeto-aqui-2--37d17gxs.preview.emergentagent.com/api"
 
 # Test credentials
 LOGIN_EMAIL = "donas@gmail.com"
