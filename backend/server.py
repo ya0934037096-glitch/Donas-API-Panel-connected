@@ -797,10 +797,14 @@ async def seed():
     for uname in os.environ['SECONDARY_USERS'].split(','):
         users.append((None, uname.strip().lower(), uname.strip().capitalize(), "operador", os.environ['SECONDARY_PASSWORD']))
     for email, uname, name, role, pwd in users:
-        if await db.users.find_one({"username": uname}):
+        existing = await db.users.find_one({"username": uname})
+        new_hash = bcrypt.hashpw(pwd.encode(), bcrypt.gensalt()).decode()
+        if existing:
+            # Always sync password from env
+            await db.users.update_one({"_id": existing["_id"]}, {"$set": {"password_hash": new_hash}})
             continue
         u = User(email=email, username=uname, name=name, role=role,
-                 password_hash=bcrypt.hashpw(pwd.encode(), bcrypt.gensalt()).decode())
+                 password_hash=new_hash)
         doc = u.to_mongo()
         if email is None:
             doc.pop("email")
