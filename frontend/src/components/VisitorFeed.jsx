@@ -156,7 +156,7 @@ const GRID = "minmax(120px,1.5fr) minmax(80px,1fr) 72px 80px 78px 140px 1fr 62px
 /* ---- Expanded detail ---- */
 const NO_X_IDS = new Set([1, 2, 7, 14]); // Inválido, Aguardar, Sincronizar, Close — sem X
 
-function Detail({ visitor: v, slug, onReload }) {
+function Detail({ visitor: v, slug, onReload, isMaster }) {
   const [events, setEvents] = useState([]);
   const [evLoaded, setEvLoaded] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -661,7 +661,7 @@ function Row({ visitor: v, slug, expanded, onToggle, onReload, color, rowIndex, 
         </span>
       </button>
 
-      {expanded && <Detail visitor={v} slug={slug} onReload={onReload} />}
+      {expanded && <Detail visitor={v} slug={slug} onReload={onReload} isMaster={isMaster} />}
     </div>
   );
 }
