@@ -224,9 +224,9 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
 
         <span className="h-4 w-px bg-[#262B3D] hidden lg:block" />
         {!isConcurso && <NavItem icon={Download} label={downloading ? "Baixando..." : "Exportar"} onClick={downloadTxt} testId="header-download" />}
-        <NavItem icon={ShieldCheck} label="Administração" onClick={onAdmin} testId="header-admin" />
-        <NavItem icon={Globe} label="Domínios" onClick={onDomains} testId="header-domains" />
-        {!isConcurso && <NavItem icon={Ban} label="BLOCK/IPS" onClick={onBlock} testId="header-block" badge={m.blocked_ips} />}
+        {isMaster && <NavItem icon={ShieldCheck} label="Administração" onClick={onAdmin} testId="header-admin" />}
+        {isMaster && <NavItem icon={Globe} label="Domínios" onClick={onDomains} testId="header-domains" />}
+        {isMaster && !isConcurso && <NavItem icon={Ban} label="BLOCK/IPS" onClick={onBlock} testId="header-block" badge={m.blocked_ips} />}
         <NavItem icon={LogOut} label="Sair" onClick={onExit} danger testId="header-exit" />
       </div>
 

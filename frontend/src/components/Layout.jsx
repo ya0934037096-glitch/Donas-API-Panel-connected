@@ -5,16 +5,17 @@ import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
 import { IMAGES, api } from "@/lib/api";
 
-const NAV = [
+const NAV_ALL = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, id: "nav-dashboard" },
   { to: "/projetos", label: "Projetos", icon: FolderKanban, id: "nav-projects" },
-  { to: "/dominios", label: "Domínios", icon: Globe, id: "nav-domains" },
+  { to: "/dominios", label: "Domínios", icon: Globe, id: "nav-domains", masterOnly: true },
   { to: "/configuracoes", label: "Configurações", icon: Settings, id: "nav-settings" },
 ];
 
 const Sidebar = ({ collapsed, onToggle, notifications, onClearNotification }) => {
   const { user, logout } = useAuth();
   const { projects } = useProjects();
+  const NAV = NAV_ALL.filter((n) => !n.masterOnly || user?.role === "master");
   return (
     <aside data-testid="sidebar" className={`hidden md:flex ${collapsed ? "w-[72px]" : "w-64"} shrink-0 flex-col border-r border-[#1D212E] bg-[#0B0C11] h-screen sticky top-0 transition-[width] duration-300 ease-in-out`}>
       <div className={`flex items-center ${collapsed ? "justify-center px-2" : "justify-between px-5"} pt-6 pb-7`}>
@@ -98,10 +99,11 @@ const Sidebar = ({ collapsed, onToggle, notifications, onClearNotification }) =>
 };
 
 const MobileNav = () => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const navItems = NAV_ALL.filter((n) => !n.masterOnly || user?.role === "master");
   return (
     <nav className="md:hidden flex gap-1 p-2 border-b border-[#1D212E] bg-[#0B0C11] overflow-x-auto">
-      {NAV.map(({ to, label, id }) => (
+      {navItems.map(({ to, label, id }) => (
         <NavLink key={to} to={to} end={to === "/"} data-testid={`m-${id}`} className={({ isActive }) => `px-3 py-2 rounded-lg text-sm whitespace-nowrap ${isActive ? "bg-[#9333EA]/20 text-white" : "text-[#94A3B8]"}`}>{label}</NavLink>
       ))}
       <button onClick={logout} data-testid="m-logout-button" className="ml-auto px-3 py-2 text-[#94A3B8] hover:text-[#EF4444]"><LogOut className="h-4 w-4" /></button>
@@ -166,7 +168,7 @@ export const Layout = () => {
     }
   }, [pathname, projects, notifications, clearNotification]);
 
-  let crumbs = [NAV.find((n) => n.to === pathname)?.label || "Dashboard"];
+  let crumbs = [NAV_ALL.find((n) => n.to === pathname)?.label || "Dashboard"];
   if (pathname.startsWith("/projetos/")) {
     const slug = decodeURIComponent(pathname.split("/")[2] || "");
     crumbs = ["Projetos", projects.find((p) => p.slug === slug)?.name || slug];

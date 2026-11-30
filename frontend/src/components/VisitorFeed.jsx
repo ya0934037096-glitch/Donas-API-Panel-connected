@@ -531,8 +531,8 @@ function Detail({ visitor: v, slug, onReload }) {
       <div className="flex gap-2 pt-1 border-t border-[#161926]">
         <ActionBtn icon={Activity} label={`Atividade${(events.length + cmdLog.length) > 0 ? ` (${events.length + cmdLog.length})` : ""}`} testId={`feed-activity-${v.short_id}`}
           onClick={() => setShowActivity(true)} />
-        <ActionBtn icon={Trash2} label="Excluir" danger testId={`feed-delete-${v.short_id}`}
-          onClick={handleDelete} disabled={deleting} />
+        {isMaster && <ActionBtn icon={Trash2} label="Excluir" danger testId={`feed-delete-${v.short_id}`}
+          onClick={handleDelete} disabled={deleting} />}
         {v.ip && !v.blocked && <ActionBtn icon={Ban} label="Bloquear IP" danger testId={`feed-block-${v.short_id}`} onClick={() => quickBlock(slug, v.ip, onReload)} />}
         {v.ip && <ActionBtn icon={Copy} label="Copiar IP" testId={`feed-copy-ip-${v.short_id}`} onClick={() => copy(v.ip, "IP copiado")} />}
         {v.email && <ActionBtn icon={Copy} label="Copiar E-mail" testId={`feed-copy-email-${v.short_id}`} onClick={() => copy(v.email, "E-mail copiado")} />}
@@ -572,7 +572,7 @@ function ActionBtn({ icon: Icon, label, onClick, danger, testId }) {
 }
 
 /* ---- Single row ---- */
-function Row({ visitor: v, slug, expanded, onToggle, onReload, color, rowIndex }) {
+function Row({ visitor: v, slug, expanded, onToggle, onReload, color, rowIndex, isMaster }) {
   const st = STATE_META[v.state] || STATE_META.offline;
   const devInfo = DEVICE_MAP[v.device] || DEVICE_MAP.desktop;
   const DevIcon = devInfo.Icon;
@@ -674,7 +674,7 @@ const FILTERS = [
   { key: "offline", label: "Offline" },
 ];
 
-export function VisitorFeed({ project, refreshKey }) {
+export function VisitorFeed({ project, refreshKey, isMaster = false }) {
   const [items, setItems] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState("all");
@@ -831,7 +831,7 @@ export function VisitorFeed({ project, refreshKey }) {
           <Row key={v.session_id} visitor={v} slug={project.slug} color={color}
             expanded={expandedId === v.session_id}
             onToggle={() => setExpandedId(expandedId === v.session_id ? null : v.session_id)}
-            onReload={load} rowIndex={idx} />
+            onReload={load} rowIndex={idx} isMaster={isMaster} />
         ))}
       </div>
 

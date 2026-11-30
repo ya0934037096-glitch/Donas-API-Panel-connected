@@ -94,6 +94,27 @@ class UserOut(BaseModel):
     username: str
     name: str
     role: str
+    project_ids: list[str] = []
+
+
+class UserCreateIn(BaseModel):
+    username: str = Field(min_length=3, max_length=30)
+    name: str = Field(min_length=2, max_length=60)
+    password: str = Field(min_length=6)
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def clean_username(cls, v):
+        v = str(v).strip().lower()
+        if not re.fullmatch(r"[a-z0-9._-]{3,30}", v):
+            raise ValueError("Username: apenas letras minúsculas, números, pontos, traços e underlines")
+        return v
+
+
+class UserUpdateIn(BaseModel):
+    name: str = Field(default="", max_length=60)
+    password: str = Field(default="", max_length=200)
+    project_ids: list[str] = []
 
 
 class DomainIn(BaseModel):
@@ -244,8 +265,13 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
-def user_out(u: User) -> UserOut:
-    return UserOut(id=u.id, email=u.email, username=u.username, name=u.name, role=u.role)
+async def user_out(u: User) -> UserOut:
+    # Find which projects this user is a member of
+    if u.role == "master":
+        pids = [str(d["_id"]) for d in await db.projects.find({}, {"_id": 1}).to_list(500)]
+    else:
+        pids = [str(d["_id"]) for d in await db.projects.find({"member_ids": u.id}, {"_id": 1}).to_list(500)]
+    return UserOut(id=u.id, email=u.email, username=u.username, name=u.name, role=u.role, project_ids=pids)
 
 
 async def get_current_user(authorization: str = Header(default="")) -> User:
@@ -284,12 +310,12 @@ async def login(body: LoginIn):
     if not user or not bcrypt.checkpw(body.password.encode(), user.password_hash.encode()):
         raise HTTPException(401, "Login ou senha inválidos")
     token = jwt.encode({"sub": user.id, "exp": datetime.now(timezone.utc) + timedelta(days=7)}, JWT_SECRET, algorithm="HS256")
-    return {"token": token, "user": user_out(user)}
+    return {"token": token, "user": await user_out(user)}
 
 
 @api.get("/auth/me", response_model=UserOut)
 async def me(user: User = Depends(get_current_user)):
-    return user_out(user)
+    return await user_out(user)
 
 
 @api.post("/auth/change-password")
@@ -304,7 +330,73 @@ async def change_password(body: PasswordIn, user: User = Depends(get_current_use
 @api.get("/users", response_model=list[UserOut])
 async def list_users(_: User = Depends(get_current_user)):
     docs = await db.users.find().to_list(100)
-    return [user_out(User.from_mongo(d)) for d in docs]
+    return [await user_out(User.from_mongo(d)) for d in docs]
+
+
+@api.post("/users", response_model=UserOut)
+async def create_user(body: UserCreateIn, user: User = Depends(require_master)):
+    if await db.users.find_one({"username": body.username}):
+        raise HTTPException(409, "Username já existe")
+    pw_hash = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+    new_user = User(username=body.username, name=body.name.strip(), role="operador", password_hash=pw_hash)
+    doc = new_user.to_mongo()
+    doc.pop("email", None)
+    res = await db.users.insert_one(doc)
+    new_user.id = str(res.inserted_id)
+    await log(user, f"Operador {body.name} criado", kind="user")
+    return await user_out(new_user)
+
+
+@api.put("/users/{user_id}", response_model=UserOut)
+async def update_user(user_id: str, body: UserUpdateIn, user: User = Depends(require_master)):
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(404, "Usuário não encontrado")
+    doc = await db.users.find_one({"_id": ObjectId(user_id)})
+    if not doc:
+        raise HTTPException(404, "Usuário não encontrado")
+    target = User.from_mongo(doc)
+    if target.role == "master":
+        raise HTTPException(403, "Não é possível editar o master por aqui")
+    updates = {}
+    if body.name.strip():
+        updates["name"] = body.name.strip()
+    if body.password:
+        updates["password_hash"] = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+    if updates:
+        await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": updates})
+    # --- sync project memberships ---
+    new_pids = set(body.project_ids)
+    all_projects = await db.projects.find({}, {"_id": 1, "member_ids": 1}).to_list(500)
+    for p in all_projects:
+        pid = str(p["_id"])
+        members = p.get("member_ids", [])
+        if pid in new_pids and user_id not in members:
+            await db.projects.update_one({"_id": p["_id"]}, {"$addToSet": {"member_ids": user_id}})
+        elif pid not in new_pids and user_id in members:
+            await db.projects.update_one({"_id": p["_id"]}, {"$pull": {"member_ids": user_id}})
+    updated_doc = await db.users.find_one({"_id": ObjectId(user_id)})
+    result = User.from_mongo(updated_doc)
+    await log(user, f"Operador {result.name} atualizado", kind="user")
+    return await user_out(result)
+
+
+@api.delete("/users/{user_id}")
+async def delete_user(user_id: str, user: User = Depends(require_master)):
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(404, "Usuário não encontrado")
+    doc = await db.users.find_one({"_id": ObjectId(user_id)})
+    if not doc:
+        raise HTTPException(404, "Usuário não encontrado")
+    target = User.from_mongo(doc)
+    if target.role == "master":
+        raise HTTPException(403, "Não é possível apagar o master")
+    if target.id == user.id:
+        raise HTTPException(403, "Não pode apagar a si mesmo")
+    # Remove user from all project member_ids
+    await db.projects.update_many({"member_ids": user_id}, {"$pull": {"member_ids": user_id}})
+    await db.users.delete_one({"_id": ObjectId(user_id)})
+    await log(user, f"Operador {target.name} removido", kind="delete")
+    return {"ok": True}
 
 
 # ---------- helpers: projects / access / activity ----------
@@ -451,13 +543,13 @@ async def delete_project(slug: str, user: User = Depends(require_master)):
 
 # ---------- credentials ----------
 @api.get("/projects/{slug}/credentials", response_model=list[CredentialOut])
-async def list_credentials(slug: str, user: User = Depends(get_current_user)):
+async def list_credentials(slug: str, user: User = Depends(require_master)):
     p = await get_project_or_404(slug, user)
     return [CredentialOut(id=c.id, label=c.label, kind=c.kind, masked=mask(c.value, c.kind), updated_at=c.updated_at) for c in p.credentials]
 
 
 @api.get("/projects/{slug}/credentials/{cid}/reveal")
-async def reveal_credential(slug: str, cid: str, user: User = Depends(get_current_user)):
+async def reveal_credential(slug: str, cid: str, user: User = Depends(require_master)):
     p = await get_project_or_404(slug, user)
     c = next((c for c in p.credentials if c.id == cid), None)
     if not c:

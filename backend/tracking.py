@@ -548,7 +548,7 @@ async def list_data(slug: str, user: User = Depends(get_current_user)):
 
 
 @router.delete("/projects/{slug}/visitors/{session_id}")
-async def delete_visitor(slug: str, session_id: str, user: User = Depends(get_current_user)):
+async def delete_visitor(slug: str, session_id: str, user: User = Depends(require_master)):
     """Delete a single visitor session and all its related events."""
     p = await get_project_or_404(slug, user)
     result = await db.visitor_sessions.delete_one({"project_id": p.id, "session_id": session_id})

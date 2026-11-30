@@ -305,7 +305,7 @@ export default function ProjectDetail() {
         {p.template === "concurso" ? (
           <ConcursoDetail project={p} isMaster={isMaster} />
         ) : (
-          <VisitorFeed project={p} refreshKey={liveKey} />
+          <VisitorFeed project={p} refreshKey={liveKey} isMaster={isMaster} />
         )}
       </div>
 

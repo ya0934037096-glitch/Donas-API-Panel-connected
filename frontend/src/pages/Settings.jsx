@@ -236,44 +236,200 @@ const Security = () => {
   );
 };
 
-const Users = () => {
+const Users = ({ isMaster }) => {
   const [users, setUsers] = useState([]);
-  useEffect(() => { api.get("/users").then((r) => setUsers(r.data)); }, []);
+  const [projects, setProjects] = useState([]);
+  const [form, setForm] = useState(null); // null = closed, {} = new, {id:...} = edit
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = () => {
+    api.get("/users").then((r) => setUsers(r.data));
+    api.get("/projects").then((r) => setProjects(r.data));
+  };
+  useEffect(load, []);
+
+  const openNew = () => setForm({ username: "", name: "", password: "", project_ids: [] });
+  const openEdit = (u) => setForm({ id: u.id, username: u.username, name: u.name, password: "", project_ids: u.project_ids || [] });
+  const closeForm = () => setForm(null);
+
+  const toggleProject = (pid) => {
+    setForm((f) => ({
+      ...f,
+      project_ids: f.project_ids.includes(pid) ? f.project_ids.filter((x) => x !== pid) : [...f.project_ids, pid],
+    }));
+  };
+
+  const saveUser = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (form.id) {
+        await api.put(`/users/${form.id}`, { name: form.name, password: form.password, project_ids: form.project_ids });
+        toast.success("Operador atualizado");
+      } else {
+        await api.post("/users", { username: form.username, name: form.name, password: form.password });
+        toast.success("Operador criado");
+      }
+      closeForm();
+      load();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteUser = async () => {
+    const u = confirmDelete;
+    setConfirmDelete(null);
+    try {
+      await api.delete(`/users/${u.id}`);
+      toast.success(`Operador ${u.name} removido`);
+      load();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+
   return (
-    <div className="panel divide-y divide-[#1D212E] max-w-2xl" data-testid="users-list">
-      {users.map((u) => (
-        <div key={u.id} className="flex items-center gap-4 p-5">
-          <div className="h-10 w-10 rounded-full bg-[#9333EA]/20 grid place-items-center font-display font-bold text-[#C4B5FD]">{u.name[0]}</div>
-          <div className="flex-1">
-            <p className="text-sm text-white">{u.name}</p>
-            <p className="font-mono text-xs text-[#64748B]">{u.email || u.username}</p>
+    <div className="max-w-2xl space-y-6">
+      {/* Form */}
+      {form && (
+        <form onSubmit={saveUser} className="panel p-6 space-y-4 border border-[#9333EA]/30">
+          <p className="font-mono text-[10px] tracking-widest text-[#A855F7] uppercase">
+            {form.id ? "Editar operador" : "Novo operador"}
+          </p>
+          {!form.id && (
+            <Field label="Username">
+              <Input data-testid="user-form-username" value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
+                placeholder="ex: joao.silva" required minLength={3} className="bg-[#08090D]" />
+            </Field>
+          )}
+          <Field label="Nome">
+            <Input data-testid="user-form-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder="Nome completo" required minLength={2} className="bg-[#08090D]" />
+          </Field>
+          <Field label={form.id ? "Nova senha (deixe vazio para manter)" : "Senha"}>
+            <Input type="password" data-testid="user-form-password" value={form.password}
+              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+              placeholder={form.id ? "••••••••" : "mín. 6 caracteres"} {...(!form.id && { required: true, minLength: 6 })} className="bg-[#08090D]" />
+          </Field>
+          {form.id && (
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] tracking-widest text-[#94A3B8] uppercase">Projetos atribuídos</p>
+              <div className="flex flex-wrap gap-2">
+                {projects.map((p) => {
+                  const active = form.project_ids.includes(p.id);
+                  return (
+                    <button key={p.id} type="button" data-testid={`user-project-toggle-${p.slug}`}
+                      onClick={() => toggleProject(p.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${active
+                        ? "border-[#9333EA] bg-[#9333EA]/20 text-[#C4B5FD]"
+                        : "border-[#1D212E] bg-[#0F1117] text-[#64748B] hover:border-[#475569]"}`}>
+                      <span className="inline-block h-2 w-2 rounded-full mr-1.5" style={{ background: p.color }} />
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+              {projects.length === 0 && <p className="text-xs text-[#475569]">Nenhum projeto cadastrado.</p>}
+            </div>
+          )}
+          <div className="flex gap-3">
+            <button type="submit" disabled={saving} data-testid="user-form-save" className={btn}>{saving ? "Salvando..." : (form.id ? "Salvar" : "Criar operador")}</button>
+            <button type="button" onClick={closeForm} className={btnOutline}>Cancelar</button>
           </div>
-          <span className={`font-mono text-[10px] tracking-widest uppercase px-2 py-1 rounded ${u.role === "master" ? "text-[#C4B5FD] bg-[#9333EA]/15" : "text-[#6EE7B7] bg-[#10B981]/10"}`}>{u.role}</span>
+        </form>
+      )}
+
+      {/* User list */}
+      <div className="panel divide-y divide-[#1D212E]" data-testid="users-list">
+        {isMaster && !form && (
+          <div className="p-5">
+            <button onClick={openNew} data-testid="add-user-btn"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm bg-[#9333EA] hover:bg-[#7E22CE] text-white font-medium transition-colors">
+              + Novo operador
+            </button>
+          </div>
+        )}
+        {users.map((u) => (
+          <div key={u.id} className="flex items-center gap-4 p-5">
+            <div className="h-10 w-10 rounded-full bg-[#9333EA]/20 grid place-items-center font-display font-bold text-[#C4B5FD] shrink-0">{u.name[0]}</div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm text-white">{u.name}</p>
+              <p className="font-mono text-xs text-[#64748B]">{u.email || u.username}</p>
+              {u.role === "operador" && u.project_ids && u.project_ids.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {u.project_ids.map((pid) => {
+                    const proj = projects.find((p) => p.id === pid);
+                    return proj ? (
+                      <span key={pid} className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-[#161922] text-[#94A3B8]">
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: proj.color }} />
+                        {proj.name}
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+              )}
+              {u.role === "operador" && (!u.project_ids || u.project_ids.length === 0) && (
+                <p className="text-[10px] text-[#F59E0B] mt-1">Sem projetos atribuídos</p>
+              )}
+            </div>
+            <span className={`font-mono text-[10px] tracking-widest uppercase px-2 py-1 rounded shrink-0 ${u.role === "master" ? "text-[#C4B5FD] bg-[#9333EA]/15" : "text-[#6EE7B7] bg-[#10B981]/10"}`}>{u.role}</span>
+            {isMaster && u.role !== "master" && (
+              <div className="flex gap-1 shrink-0">
+                <button onClick={() => openEdit(u)} data-testid={`edit-user-${u.username}`} title="Editar"
+                  className="p-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#1D212E] transition-colors">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                </button>
+                <button onClick={() => setConfirmDelete(u)} data-testid={`delete-user-${u.username}`} title="Remover"
+                  className="p-2 rounded-lg text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#1D212E] transition-colors">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Delete confirm */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setConfirmDelete(null)}>
+          <div className="bg-[#0B0D14] border border-[#262B3D] rounded-xl p-6 max-w-sm w-full mx-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <p className="text-white font-display text-lg">Remover operador?</p>
+            <p className="text-sm text-[#94A3B8]">O operador <strong className="text-white">{confirmDelete.name}</strong> será removido de todos os projetos e não poderá mais acessar o painel.</p>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setConfirmDelete(null)} className={btnOutline}>Cancelar</button>
+              <button onClick={deleteUser} data-testid="confirm-delete-user" className="px-5 py-2.5 rounded-lg text-sm bg-[#EF4444] hover:bg-[#DC2626] text-white font-medium transition-colors">Remover</button>
+            </div>
+          </div>
         </div>
-      ))}
+      )}
     </div>
   );
 };
 
 export default function Settings() {
   const { user } = useAuth();
+  const isMaster = user?.role === "master";
   return (
     <div className="space-y-8">
       <div className="rise">
         <p className="font-mono text-[11px] tracking-[0.3em] text-[#A855F7]">SISTEMA</p>
         <h1 className="font-display text-4xl sm:text-5xl font-bold text-white mt-2">Configurações</h1>
       </div>
-      <Tabs defaultValue="painel" className="rise" style={{ animationDelay: "100ms" }}>
+      <Tabs defaultValue={isMaster ? "painel" : "seguranca"} className="rise" style={{ animationDelay: "100ms" }}>
         <TabsList className="bg-[#0F1117] border border-[#262B3D] mb-6">
-          <TabsTrigger value="painel" data-testid="tab-panel">Painel</TabsTrigger>
-          <TabsTrigger value="telegram" data-testid="tab-telegram">Telegram</TabsTrigger>
+          {isMaster && <TabsTrigger value="painel" data-testid="tab-panel">Painel</TabsTrigger>}
+          {isMaster && <TabsTrigger value="telegram" data-testid="tab-telegram">Telegram</TabsTrigger>}
           <TabsTrigger value="seguranca" data-testid="tab-security">Segurança</TabsTrigger>
-          <TabsTrigger value="usuarios" data-testid="tab-users">Usuários</TabsTrigger>
+          {isMaster && <TabsTrigger value="usuarios" data-testid="tab-users">Usuários</TabsTrigger>}
         </TabsList>
-        <TabsContent value="painel"><PanelSettings isMaster={user?.role === "master"} /></TabsContent>
-        <TabsContent value="telegram"><TelegramSettings isMaster={user?.role === "master"} /></TabsContent>
+        {isMaster && <TabsContent value="painel"><PanelSettings isMaster={true} /></TabsContent>}
+        {isMaster && <TabsContent value="telegram"><TelegramSettings isMaster={true} /></TabsContent>}
         <TabsContent value="seguranca"><Security /></TabsContent>
-        <TabsContent value="usuarios"><Users /></TabsContent>
+        {isMaster && <TabsContent value="usuarios"><Users isMaster={true} /></TabsContent>}
       </Tabs>
     </div>
   );
