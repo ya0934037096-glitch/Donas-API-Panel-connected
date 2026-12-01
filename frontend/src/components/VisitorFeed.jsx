@@ -298,10 +298,10 @@ function Detail({ visitor: v, slug, onReload, isMaster }) {
   };
 
   const handleCmdConfirm = (values) => {
-    // Build extra data from modal values (e.g. code for App)
+    // Build extra data from modal values
     const extra = {};
-    if (values.digits) extra.code = values.digits;
-    if (values.phone) extra.phone = values.phone;
+    if (values.digits) extra.phone = values.digits;  // SMS: last 2 digits as phone suffix
+    if (values.phone) extra.phone = values.phone;     // Full phone number
     if (values.device) extra.device = values.device;
     sendCmdToApi(cmdModal.cmdId, cmdModal.cmdLabel, false, extra);
   };
