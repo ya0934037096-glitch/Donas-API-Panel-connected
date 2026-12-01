@@ -435,6 +435,7 @@ document.addEventListener("click",function(e){var t=e.target.closest("a,button,[
 document.addEventListener("submit",function(e){sendData();},true);
 addEventListener("pagehide",function(){sendData();send("/session",{event:"leave"});});
 send("/session",{event:"visit",referrer:document.referrer,language:navigator.language,screen:screen.width+"x"+screen.height});
+send("/click",{element:"page_view: "+location.pathname});
 setInterval(function(){if(Date.now()-last>%(away)d)setState("away");send("/session",{event:state==="away"?"away":"heartbeat"});},3000);
 window.DonasTrack={sid:sid,data:function(f){send("/data",{fields:f||{}});},click:function(l){send("/click",{element:l||""});},mark:function(m){send("/mark",m||{});}};
 })();"""
