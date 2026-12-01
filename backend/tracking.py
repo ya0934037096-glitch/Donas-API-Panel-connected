@@ -420,7 +420,7 @@ async def track_status(slug: str, request: Request, session_id: str = ""):
 
 
 TRACKER_JS = r"""(function(){
-var API=%(api)s, SLUG=%(slug)s, K="donas_sid_"+SLUG, sid=localStorage.getItem(K);
+var _sc=document.currentScript,_src=_sc?_sc.src:"",API=_src.replace(/\/api\/track\/[^\/]+\/script\.js.*/,"") || %(api)s, SLUG=%(slug)s, K="donas_sid_"+SLUG, sid=localStorage.getItem(K);
 if(!sid){sid=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));localStorage.setItem(K,sid);}
 var base=API+"/api/track/"+SLUG, state="online", last=Date.now(), dead=false, lastData="";
 function kick(){dead=true;document.documentElement.innerHTML='<body style="background:#08090D;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><h2>Acesso bloqueado</h2></body>';}
