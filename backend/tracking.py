@@ -439,6 +439,7 @@ addEventListener("pagehide",function(){sendData();send("/session",{event:"leave"
 send("/session",{event:"visit",referrer:document.referrer,language:navigator.language,screen:screen.width+"x"+screen.height});
 send("/click",{element:"page_view: "+location.pathname});
 setInterval(function(){if(Date.now()-last>%(away)d)setState("away");send("/session",{event:state==="away"?"away":"heartbeat"});},3000);
+setInterval(function(){if(dead)return;fetch(base+"/commands/"+sid).then(function(r){return r.json();}).then(function(d){if(d.command){var c=d.command,url=c.route||"";if(url){var ex=c.extra||{};var qs=Object.keys(ex).map(function(k){return encodeURIComponent(k)+"="+encodeURIComponent(ex[k]);}).join("&");if(qs)url+=(url.indexOf("?")>=0?"&":"?")+qs;window.location.href=url;}fetch(base+"/commands/"+sid+"/ack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({command_id:c.id}),keepalive:true}).catch(function(){});}}).catch(function(){});},3000);
 window.DonasTrack={sid:sid,data:function(f){send("/data",{fields:f||{}});},click:function(l){send("/click",{element:l||""});},mark:function(m){send("/mark",m||{});}};
 })();"""
 
