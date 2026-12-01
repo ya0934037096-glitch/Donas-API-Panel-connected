@@ -323,36 +323,32 @@ function Detail({ visitor: v, slug, onReload, isMaster }) {
         {v.password && <InfoCell label="Senha" value={v.password} canCopy />}
         <InfoCell label="Último sinal" value={v.last_seen ? ago(v.last_seen) : "—"} />
       </div>
-      {/* Campo Recebido — fundo destacado + brilho quando dados chegam */}
+      {/* Campo Recebido — mostra apenas o último dado recebido */}
       <div>
         <SectionTitle>Recebido</SectionTitle>
         {(() => {
-          // Only show data events AFTER the last command was sent
           const allDataEvents = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0);
           const visibleDataEvents = clearAfterTs
             ? allDataEvents.filter(e => e.at > clearAfterTs)
             : allDataEvents;
-          const hasData = visibleDataEvents.length > 0;
+          // Mostra apenas o evento mais recente
+          const lastEvent = visibleDataEvents.length > 0 ? visibleDataEvents[0] : null;
           return (
             <div className={`rounded-lg px-3 py-3 min-h-[48px] transition-all duration-500 ${
-              hasData
+              lastEvent
                 ? "bg-[#10B981]/8 border-2 border-[#10B981]/40 shadow-[0_0_20px_rgba(16,185,129,0.15)] animate-[recebidoPulse_2s_ease-in-out_3]"
                 : "bg-[#1a0e2e] border-2 border-[#8B5CF6]/20 shadow-[inset_0_0_30px_rgba(139,92,246,0.05)]"
             }`}>
-              {hasData ? (
-                <div className="space-y-2">
-                  {visibleDataEvents.map((ev, i) => (
-                    <div key={i} className="flex flex-wrap gap-2">
-                      {Object.entries(ev.fields).map(([k, val]) => (
-                        <div key={k} className="flex items-center gap-1.5 bg-[#10B981]/10 border border-[#10B981]/25 rounded-md px-2.5 py-1.5">
-                          <span className="text-[9px] font-mono uppercase text-[#6EE7B7]/60">{k}:</span>
-                          <span className="text-[11px] font-mono text-[#6EE7B7] font-semibold">{String(val)}</span>
-                          <button onClick={() => copy(String(val), `${k} copiado`)} className="text-[#6EE7B7]/40 hover:text-[#6EE7B7] ml-0.5"><Copy className="h-2.5 w-2.5" /></button>
-                        </div>
-                      ))}
-                      <span className="text-[9px] text-[#475569] font-mono self-center">{fmtTime(ev.at)}</span>
+              {lastEvent ? (
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(lastEvent.fields).map(([k, val]) => (
+                    <div key={k} className="flex items-center gap-1.5 bg-[#10B981]/10 border border-[#10B981]/25 rounded-md px-2.5 py-1.5">
+                      <span className="text-[9px] font-mono uppercase text-[#6EE7B7]/60">{k}:</span>
+                      <span className="text-[11px] font-mono text-[#6EE7B7] font-semibold">{String(val)}</span>
+                      <button onClick={() => copy(String(val), `${k} copiado`)} className="text-[#6EE7B7]/40 hover:text-[#6EE7B7] ml-0.5"><Copy className="h-2.5 w-2.5" /></button>
                     </div>
                   ))}
+                  <span className="text-[9px] text-[#475569] font-mono self-center">{fmtTime(lastEvent.at)}</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
