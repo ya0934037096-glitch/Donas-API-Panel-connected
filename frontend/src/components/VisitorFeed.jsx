@@ -166,6 +166,7 @@ function Detail({ visitor: v, slug, onReload, isMaster }) {
   const [showActivity, setShowActivity] = useState(false);
   const [clearAfterTs, setClearAfterTs] = useState(null); // timestamp after which to show "Recebido"
   const prevEventCountRef = useRef(0);
+  const prevDataCountRef = useRef(0);
 
   // Load events initially + poll every 3s for new data
   const loadEvents = useCallback(() => {
@@ -174,11 +175,11 @@ function Detail({ visitor: v, slug, onReload, isMaster }) {
         const newEvents = r.data;
         // Check if new data events arrived
         const newDataEvents = newEvents.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0);
-        const prevDataCount = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0).length;
-        if (newDataEvents.length > prevDataCount && prevEventCountRef.current > 0) {
+        if (newDataEvents.length > prevDataCountRef.current && prevEventCountRef.current > 0) {
           // New data received! Play sound
           playNotificationSound();
         }
+        prevDataCountRef.current = newDataEvents.length;
         prevEventCountRef.current = newEvents.length;
         setEvents(newEvents);
         setEvLoaded(true);
