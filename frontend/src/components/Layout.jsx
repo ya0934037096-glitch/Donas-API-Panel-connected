@@ -4,6 +4,7 @@ import { LayoutDashboard, Globe, Settings, LogOut, Activity, FolderKanban, Plus,
 import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
 import { IMAGES, api } from "@/lib/api";
+import { playNotificationSound } from "@/lib/prefs";
 
 const NAV_ALL = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, id: "nav-dashboard" },
@@ -129,11 +130,7 @@ export const Layout = () => {
       for (const [pid, count] of Object.entries(newNotifs)) {
         if (count > 0 && (!prev[pid] || count > prev[pid])) {
           // Play notification sound for new logins
-          try {
-            const audio = new Audio("/notification.mp3");
-            audio.volume = 0.5;
-            audio.play().catch(() => {});
-          } catch (e) { /* ignore */ }
+          playNotificationSound();
           break;
         }
       }

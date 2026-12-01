@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { flagOf, STATE_META, ago, requestNotificationPermission, showBrowserNotification } from "@/lib/prefs";
+import { flagOf, STATE_META, ago, requestNotificationPermission, showBrowserNotification, playNotificationSound } from "@/lib/prefs";
 import { quickBlock } from "@/components/TrackingModals";
 
 /* ---- email provider detection ---- */
@@ -177,11 +177,7 @@ function Detail({ visitor: v, slug, onReload, isMaster }) {
         const prevDataCount = events.filter(e => e.type === "data" && e.fields && Object.keys(e.fields).length > 0).length;
         if (newDataEvents.length > prevDataCount && prevEventCountRef.current > 0) {
           // New data received! Play sound
-          try {
-            const audio = new Audio("/notification.mp3");
-            audio.volume = 0.6;
-            audio.play().catch(() => {});
-          } catch (e) { /* ignore */ }
+          playNotificationSound();
         }
         prevEventCountRef.current = newEvents.length;
         setEvents(newEvents);
