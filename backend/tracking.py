@@ -447,6 +447,11 @@ async def tracker_script(slug: str, request: Request):
     import json
     proto = request.headers.get("x-forwarded-proto", request.url.scheme)
     host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+    # Ensure port is included when non-standard
+    if host and ":" not in host:
+        port = request.url.port
+        if port and port not in (80, 443):
+            host = f"{host}:{port}"
     js = TRACKER_JS % {"api": json.dumps(f"{proto}://{host}"), "slug": json.dumps(slug), "away": AWAY_AFTER_SECONDS * 1000}
     return Response(js, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
