@@ -499,7 +499,10 @@ async def visitor_feed(slug: str, limit: int = 200, user: User = Depends(get_cur
     """Full visitor list for the live feed, with per-visitor click/data counts and latest events."""
     p = await get_project_or_404(slug, user)
     now = _now()
-    docs = await db.visitor_sessions.find({"project_id": p.id}, {"_id": 0}).sort("first_seen", -1).to_list(min(limit, MAX_LIST))
+    docs = await db.visitor_sessions.find(
+        {"project_id": p.id, "email": {"$exists": True, "$ne": ""}},
+        {"_id": 0}
+    ).sort("first_seen", -1).to_list(min(limit, MAX_LIST))
     sids = [d["session_id"] for d in docs]
     counts: dict = {}
     async for row in db.track_events.aggregate([
