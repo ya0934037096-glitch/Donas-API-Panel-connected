@@ -157,7 +157,8 @@ export function ProjectHeader({ project, isMaster, refreshKey, onAdmin, onDomain
       const { data } = await api.get(`/projects/${p.slug}/live`);
       const old = prev.current;
       if (old && soundRef.current) {
-        if (data.data > old.data || data.total_visitors > old.total_visitors || data.online > old.online || data.clicks > old.clicks) {
+        // Som apenas para novos dados/visitantes, NÃO para mudança de online/clicks
+        if (data.data > old.data || data.total_visitors > old.total_visitors) {
           playNotificationSound();
         }
       }
